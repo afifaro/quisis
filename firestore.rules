@@ -41,6 +41,12 @@ service cloud.firestore {
             && (cfg().get('promo', false) || me().usedQuiz < me().quotaQuiz)
             && meAfter().usedQuiz == me().usedQuiz + 1));
       allow update, delete: if signed() && (resource.data.createdBy == request.auth.uid || isAdmin());
+      match /attempts/{aid} {                    // kesempatan mengerjakan (kuis dengan daftar siswa)
+        allow get: if true;
+        allow list, delete: if signed() && (get(/databases/$(database)/documents/quizzes/$(code)).data.createdBy == request.auth.uid || isAdmin());
+        allow create: if request.resource.data.count == 1 && get(/databases/$(database)/documents/quizzes/$(code)).data.get('maxAttempts', 0) > 0;
+        allow update: if request.resource.data.count == resource.data.count + 1 && request.resource.data.count <= get(/databases/$(database)/documents/quizzes/$(code)).data.get('maxAttempts', 0);
+      }
       match /results/{rid} {
         allow create: if true;                   // siswa bebas mengirim hasil
         allow read, update, delete: if signed() && (get(/databases/$(database)/documents/quizzes/$(code)).data.createdBy == request.auth.uid || isAdmin());

@@ -33,3 +33,9 @@ Penilaian sebagian: PM = (jawaban benar dipilih − pilihan salah) ÷ jumlah kun
 ## Proyek Firebase baru (kuisis-b0a4c)
 Konfigurasi sudah diganti. Karena proyeknya baru, ulangi di Firebase Console: aktifkan **Authentication → Google**, buat **Firestore Database**, Publish `firestore.rules`, tambahkan domain `kuisis.pages.dev` di Authorized domains, lalu buat dokumen `admins/<UID>`. Data lama di proyek sebelumnya tidak ikut pindah.
 Satu akun Google = satu UID = satu dokumen `users/<UID>` (satu profil). Admin mengisi nomor WA, templat pesan, dan tarif di tab Admin.
+
+## Mode ujian, kesempatan, profil
+- **Profil → Sekolah & Siswa:** nama sekolah, nama guru, dan NIP diambil otomatis dari profil akun (tombol "Ubah Profil" tersedia). Tab Sekolah & Siswa hanya berisi kepala sekolah + NIP, tempat/tanggal, logo, dan data siswa.
+- **Mode ujian terkunci** (saat membuat kuis): layar penuh, tombol kembali/salin-tempel/klik kanan dinonaktifkan, layar tetap menyala, perpindahan tab/aplikasi dan keluar layar penuh dicatat sebagai pelanggaran (kolom "Pelanggaran" di Excel/PDF). Batas pelanggaran bisa diatur; mencapai batas = dikumpulkan otomatis. Ini upaya di tingkat browser: tombol daya dan gestur sistem tidak bisa diblokir (gunakan juga Pin Layar Android / Akses Terpandu iOS).
+- **Kesempatan mengerjakan:** hanya untuk kuis dengan Data Siswa. Atur jumlah (1 = satu kali) atau tanpa batas saat membuat kuis; guru dapat mengubah/reset per siswa lewat tombol "🔁Kesempatan" di Kuis Saya. Publish ulang `firestore.rules` (ada koleksi baru `attempts`).
+- **Menjodohkan:** 3–10 pasangan (editor: pilih jumlah pasangan; generator prompt: "Pasangan MJ").

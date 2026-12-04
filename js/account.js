@@ -32,10 +32,10 @@ const ACC = (() => {
     ov(`<h3 class="text-lg font-extrabold text-slate-800">${esc(title)}</h3><p class="text-sm text-slate-600">${esc(msg)}</p>${waBtn(reason || 'Saya perlu bantuan akses akun', 'w-full')}<div class="flex gap-2"><button id="acc-re" class="flex-1 py-2.5 bg-brand-700 text-white font-bold rounded-xl text-sm">Cek lagi</button><button id="acc-out" class="flex-1 py-2.5 bg-slate-100 font-bold rounded-xl text-sm">Keluar</button></div>`);
     $('acc-re').onclick = () => gate(); $('acc-out').onclick = async () => { await auth.signOut(); closeOv(); location.reload(); };
   }
-  function profileForm() {
+  function profileForm(edit) {
     const f = (id, lb, v, ph) => `<div><label class="block text-[11px] font-bold text-slate-600 mb-1">${lb}</label><input id="${id}" value="${esc(v)}" placeholder="${ph || ''}" class="w-full px-3 py-2.5 rounded-xl border text-sm outline-none focus:ring-2 focus:ring-brand-500"></div>`;
-    ov(`<h3 class="text-lg font-extrabold text-slate-800">Lengkapi Profil Guru</h3><p class="text-xs text-slate-500">Wajib diisi sebelum membuat soal. Data terikat dengan akun Google Anda.</p>${f('pf-school', 'Nama Sekolah *', U.school)}${f('pf-name', 'Nama Guru *', U.teacherName || U.displayName)}${f('pf-nip', 'NIP (jika ada)', U.nip, 'Kosongkan bila tidak ada')}<button id="pf-save" class="w-full py-3 bg-brand-700 text-white font-bold rounded-xl">Simpan & Lanjut</button><button id="acc-out" class="w-full py-2 text-xs text-slate-500">Keluar</button>`);
-    $('acc-out').onclick = async () => { await auth.signOut(); closeOv(); location.reload(); };
+    ov(`<h3 class="text-lg font-extrabold text-slate-800">Lengkapi Profil Guru</h3><p class="text-xs text-slate-500">Wajib diisi sebelum membuat soal. Data terikat dengan akun Google Anda.</p>${f('pf-school', 'Nama Sekolah *', U.school)}${f('pf-name', 'Nama Guru *', U.teacherName || U.displayName)}${f('pf-nip', 'NIP (jika ada)', U.nip, 'Kosongkan bila tidak ada')}<button id="pf-save" class="w-full py-3 bg-brand-700 text-white font-bold rounded-xl">Simpan & Lanjut</button><button id="acc-out" class="w-full py-2 text-xs text-slate-500">${edit ? 'Batal' : 'Keluar'}</button>`);
+    $('acc-out').onclick = async () => { if (edit) { closeOv(); return; } await auth.signOut(); closeOv(); location.reload(); };
     $('pf-save').onclick = async () => {
       const school = $('pf-school').value.trim(), name = $('pf-name').value.trim(), nip = $('pf-nip').value.trim();
       if (!school || !name) { toast('Nama sekolah dan nama guru wajib diisi!', 'warn'); return; }
@@ -74,7 +74,7 @@ const ACC = (() => {
     const t = `${CFG.promo ? '🎉 MODE PROMO — akses tanpa batas' : '🔒 Akses terbatas'} • Link soal: ${U.usedQuiz}/${CFG.promo || ADMIN ? '∞' : U.quotaQuiz} • Gambar: ${U.usedImg}/${CFG.promo || ADMIN ? '∞' : U.quotaImg} • Perangkat: ${U.devices.length}/${U.maxDevices}${ADMIN ? ' • ADMIN' : ''}`, l = waLink('');
     b.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-2"><span>${esc(t)}</span>${l ? `<a href="${l}" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 bg-[#25D366] text-white rounded-lg pl-1 pr-2.5 py-1 font-bold"><span class="bg-white rounded-full leading-none">${WA_ICON}</span>Hubungi Admin</a>` : ''}</div>`;
   }
-  function setup() { bar(); if (ADMIN && !adminInit) initAdmin(); updImg(); }
+  function setup() { bar(); if (typeof RPT !== 'undefined') RPT.showProfile(U && { school: U.school, teacher: U.teacherName, nip: U.nip }); if (ADMIN && !adminInit) initAdmin(); updImg(); }
   async function canPublish() {
     const u = auth.currentUser; if (!u) return false; await load(u.uid);
     if (!U || !U.profileDone || (!ADMIN && (U.status !== 'active' || !U.devices.some(d => d.id === DID)))) { await gate(); return false; }
@@ -149,6 +149,6 @@ const ACC = (() => {
     const ed = window.editSe; window.editSe = function (i) { ed(i); updImg(); };
     const rq = window.renderQz; window.renderQz = function () { rq(); const q = AQ[CI], o = $('qimg'); if (o) o.remove(); if (q && q.img) $('qt').insertAdjacentHTML('afterend', `<img id="qimg" src="${esc(q.img)}" class="my-3 max-h-64 max-w-full rounded-xl border object-contain">`); };
   }
-  return { wire, canPublish, refresh, gate, waLink };
+  return { wire, canPublish, refresh, gate, waLink, editProfile: () => { if (U) profileForm(true); }, profile: () => U && U.profileDone ? { school: U.school, teacher: U.teacherName, nip: U.nip } : null };
 })();
 document.addEventListener('DOMContentLoaded', () => ACC.wire());
