@@ -26,6 +26,7 @@ service cloud.firestore {
         && request.resource.data.devices.size() <= 1 && request.resource.data.pending.size() == 0;
       allow update: if isAdmin() || (signed() && request.auth.uid == uid
         && resource.data.status == 'active'
+        && (resource.data.profileDone == false || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['school','teacherName','nip','profileDone','displayName']))   // profil terkunci, hanya admin yang boleh mengubah
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['school','teacherName','nip','profileDone','displayName','usedQuiz','usedImg','devices','pending'])
         && (request.resource.data.usedQuiz == resource.data.usedQuiz || (request.resource.data.usedQuiz == resource.data.usedQuiz + 1 && (cfg().get('promo', false) || resource.data.usedQuiz < resource.data.quotaQuiz)))
         && (request.resource.data.usedImg == resource.data.usedImg || (request.resource.data.usedImg == resource.data.usedImg + 1 && (cfg().get('promo', false) || resource.data.usedImg < resource.data.quotaImg)))
