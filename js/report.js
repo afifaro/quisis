@@ -414,7 +414,7 @@ const RPT = (() => {
   /* ---------- profil, mode ujian terkunci, kesempatan mengerjakan ---------- */
   function showProfile(p) {
     const b = $('rc-prof'); if (!b) return;
-    b.innerHTML = p ? `<div class="font-bold text-emerald-900 mb-1">Data dari Profil Akun (otomatis dipakai di laporan & cetak soal)</div><div>Sekolah: <b>${esc(p.school) || '-'}</b></div><div>Guru: <b>${esc(p.teacher) || '-'}</b> • NIP: <b>${esc(p.nip) || '-'}</b></div><div class="mt-1 text-[10px] text-slate-500">🔒 Data profil terkunci. Perubahan memerlukan izin admin.</div><button type="button" onclick="ACC.requestProfileChange()" class="mt-2 px-3 py-1 bg-white border rounded-lg font-bold text-[11px]">Minta Ubah Profil via Admin</button>` : 'Memuat profil...';
+    b.innerHTML = p ? `<div class="font-bold text-emerald-900 mb-1">Data dari Profil Akun (otomatis dipakai di laporan & cetak soal)</div><div>Sekolah: <b>${esc(p.school) || '-'}</b></div><div>Guru: <b>${esc(p.teacher) || '-'}</b> • NIP: <b>${esc(p.nip) || '-'}</b></div><div>${p.role === 'guru_kelas' ? 'Guru Kelas — Kelas <b>' + esc((p.kelas || []).join(', ')) + '</b>' : p.role === 'guru_mapel' ? 'Mapel: <b>' + esc((p.mapel || []).join(', ')) + '</b>' : '<span class="text-amber-700">Mapel/kelas belum diisi — hubungi admin</span>'}</div><div class="mt-1 text-[10px] text-slate-500">🔒 Data profil terkunci. Perubahan dan penambahan mapel/kelas memerlukan izin admin.</div><button type="button" onclick="ACC.requestProfileChange()" class="mt-2 px-3 py-1 bg-white border rounded-lg font-bold text-[11px]">Minta Tambah Mapel/Kelas atau Ubah Profil</button>` : 'Memuat profil...';
   }
   function pubOpts() {
     const att = $('rp-unl') && $('rp-unl').checked ? 0 : Math.max(1, parseInt(($('rp-att') || {}).value) || 1);
