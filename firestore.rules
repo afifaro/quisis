@@ -9,8 +9,9 @@ service cloud.firestore {
     function nk(d) { return 'n_' + d.teacherName.lower().replace('[^a-z0-9]', '') + '_' + d.school.lower().replace('[^a-z0-9]', ''); }
     function pk(d) { return 'p_' + d.nip.replace('[^0-9]', ''); }
     function keyMine(id) { return existsAfter(/databases/$(database)/documents/profileKeys/$(id)) && getAfter(/databases/$(database)/documents/profileKeys/$(id)).data.uid == request.auth.uid; }
-    function profOk(d) { return d.school.size() > 0 && d.teacherName.size() > 0 && d.role in ['guru_mapel', 'guru_kelas']
-        && (d.role == 'guru_kelas' ? d.kelas.size() > 0 : d.mapel.size() > 0)
+    function profOk(d, r) { return d.school.size() > 0 && d.teacherName.size() > 0 && d.role in ['guru_mapel', 'guru_kelas']
+        && d.kelas.size() > 0 && d.kelas.size() <= r.get('maxKelas', 1) && d.mapel.size() <= r.get('maxMapel', 1)
+        && (d.role == 'guru_kelas' || d.mapel.size() > 0)
         && keyMine(nk(d)) && (d.nip.replace('[^0-9]', '').size() == 0 || keyMine(pk(d))); }
     function meAfter() { return getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
 
@@ -30,6 +31,8 @@ service cloud.firestore {
         && request.resource.data.quotaQuiz == cfg().get('defQuiz', 3)
         && request.resource.data.quotaImg == cfg().get('defImg', 5)
         && request.resource.data.maxDevices == cfg().get('maxDevices', 2)
+        && request.resource.data.maxMapel == cfg().get('defMapel', 1)
+        && request.resource.data.maxKelas == cfg().get('defKelas', 1)
         && request.resource.data.devices.size() <= 1 && request.resource.data.pending.size() == 0;
       allow update: if isAdmin() || (signed() && request.auth.uid == uid
         && resource.data.status == 'active'
@@ -39,7 +42,7 @@ service cloud.firestore {
         && (request.resource.data.usedImg == resource.data.usedImg || (request.resource.data.usedImg == resource.data.usedImg + 1 && (cfg().get('promo', false) || resource.data.usedImg < resource.data.quotaImg)))
         && request.resource.data.devices.hasAll(resource.data.devices) && request.resource.data.devices.size() <= resource.data.maxDevices
         && request.resource.data.pending.hasAll(resource.data.pending)
-        && (request.resource.data.profileDone == false || profOk(request.resource.data)));
+        && (request.resource.data.profileDone == false || profOk(request.resource.data, resource.data)));
       allow delete: if isAdmin();
     }
     match /profileKeys/{k} {                    // 1 profil = 1 akun Gmail
