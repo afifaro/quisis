@@ -414,7 +414,7 @@ const RPT = (() => {
   /* ---------- profil, mode ujian terkunci, kesempatan mengerjakan ---------- */
   function showProfile(p) {
     const b = $('rc-prof'); if (!b) return;
-    b.innerHTML = p ? `<div class="font-bold text-emerald-900 mb-1">Data dari Profil Akun (otomatis dipakai di laporan & cetak soal)</div><div>Sekolah: <b>${esc(p.school) || '-'}</b></div><div>Guru: <b>${esc(p.teacher) || '-'}</b> • NIP: <b>${esc(p.nip) || '-'}</b></div><button type="button" onclick="ACC.editProfile()" class="mt-2 px-3 py-1 bg-white border rounded-lg font-bold text-[11px]">✏️ Ubah Profil</button>` : 'Memuat profil...';
+    b.innerHTML = p ? `<div class="font-bold text-emerald-900 mb-1">Data dari Profil Akun (otomatis dipakai di laporan & cetak soal)</div><div>Sekolah: <b>${esc(p.school) || '-'}</b></div><div>Guru: <b>${esc(p.teacher) || '-'}</b> • NIP: <b>${esc(p.nip) || '-'}</b></div><div class="mt-1 text-[10px] text-slate-500">🔒 Data profil terkunci. Perubahan memerlukan izin admin.</div><button type="button" onclick="ACC.requestProfileChange()" class="mt-2 px-3 py-1 bg-white border rounded-lg font-bold text-[11px]">Minta Ubah Profil via Admin</button>` : 'Memuat profil...';
   }
   function pubOpts() {
     const att = $('rp-unl') && $('rp-unl').checked ? 0 : Math.max(1, parseInt(($('rp-att') || {}).value) || 1);
