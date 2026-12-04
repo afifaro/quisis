@@ -1,0 +1,154 @@
+/* account.js — profil guru wajib, batas perangkat, kuota, panel admin, unggah gambar (R2) */
+const ACC = (() => {
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const FV = () => firebase.firestore.FieldValue, ref = uid => db.collection('users').doc(uid);
+  const DID = (() => { let d = localStorage.getItem('qzDevice'); if (!d) { d = (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2)); localStorage.setItem('qzDevice', d); } return d; })();
+  const label = () => { const u = navigator.userAgent, os = /Android/.test(u) ? 'Android' : /iPhone|iPad/.test(u) ? 'iOS' : /Windows/.test(u) ? 'Windows' : /Mac/.test(u) ? 'Mac' : /Linux/.test(u) ? 'Linux' : 'Perangkat', br = /Edg/.test(u) ? 'Edge' : /Chrome/.test(u) ? 'Chrome' : /Firefox/.test(u) ? 'Firefox' : /Safari/.test(u) ? 'Safari' : 'Browser'; return `${os} • ${br}`; };
+  const entry = () => ({ id: DID, label: label(), ts: Date.now() });
+  let U = null, CFG = { promo: false, defQuiz: 3, defImg: 5, maxDevices: 2, waNumber: '', waTemplate: 'Halo Admin, saya {nama} dari {sekolah} ({email}). {alasan}. Mohon info paket akses dan cara pembayarannya. Terima kasih.', tarif: '' }, ADMIN = false, busy = false, adminInit = false;
+
+  const WA_ICON = '<svg viewBox="0 0 32 32" width="18" height="18" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="#25D366"/><path d="M16 6.5a9.5 9.5 0 0 0-8.1 14.4L6.5 25.5l4.8-1.3A9.5 9.5 0 1 0 16 6.5z" fill="none" stroke="#fff" stroke-width="2"/><path d="M12.3 11.2c.3-.5.6-.5.9-.5h.5c.2 0 .4 0 .5.4l.8 1.9c.1.2.1.4 0 .6l-.5.7c-.1.2-.2.3 0 .6.7 1.2 1.7 2.1 3 2.700.2.1.4.1.5-.1l.8-.9c.2-.2.4-.2.6-.1l1.8.9c.2.1.4.2.4.4 0 .5-.2 1.100-.7 1.500-.7.6-1.600.7-2.600.4-2.900-.9-5.200-3-6.400-5.700-.4-.9-.2-1.800.4-2.500z" fill="#fff"/></svg>';
+  const fill = (t, reason) => String(t || '').replace(/\{nama\}/g, (U && (U.teacherName || U.displayName)) || '-').replace(/\{sekolah\}/g, (U && U.school) || '-').replace(/\{email\}/g, (U && U.email) || '-').replace(/\{alasan\}/g, reason || 'Saya ingin menanyakan akses');
+  const waNum = n => { let d = String(n || '').replace(/\D/g, ''); if (d.startsWith('0')) d = '62' + d.slice(1); return d; };
+  const waLink = reason => { const n = waNum(CFG.waNumber); return n ? `https://wa.me/${n}?text=${encodeURIComponent(fill(CFG.waTemplate, reason))}` : ''; };
+  const waBtn = (reason, cls = '') => { const l = waLink(reason); return l ? `<a href="${l}" target="_blank" rel="noopener" class="inline-flex items-center justify-center gap-2 bg-[#25D366] hover:bg-[#1ebe5b] text-white font-bold rounded-xl px-4 py-2.5 text-sm ${cls}"><span class="bg-white rounded-full leading-none">${WA_ICON}</span>Hubungi Admin via WhatsApp</a>` : '<p class="text-xs text-rose-600">Kontak WhatsApp admin belum diatur.</p>'; };
+  function limit(title, msg, reason) {
+    const tarif = (CFG.tarif || '').trim();
+    ov(`<h3 class="text-lg font-extrabold text-slate-800">${esc(title)}</h3><p class="text-sm text-slate-600">${esc(msg)}</p>${tarif ? `<div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3"><p class="text-[11px] font-extrabold uppercase text-emerald-800 mb-1">Tarif Akses</p><p class="text-sm whitespace-pre-line text-slate-700">${esc(tarif)}</p></div>` : ''}${waBtn(reason, 'w-full')}<button id="acc-x" class="w-full py-2 text-xs text-slate-500">Tutup</button>`);
+    $('acc-x').onclick = closeOv;
+  }
+  async function load(uid) {
+    const [u, c, a] = await Promise.all([ref(uid).get(), db.collection('config').doc('app').get().catch(() => null), db.collection('admins').doc(uid).get().catch(() => null)]);
+    if (c && c.exists) CFG = { ...CFG, ...c.data() }; ADMIN = !!(a && a.exists); U = u.exists ? u.data() : null; return U;
+  }
+  /* ---------- overlay ---------- */
+  function ov(html) {
+    let o = $('acc-ov'); if (!o) { o = document.createElement('div'); o.id = 'acc-ov'; o.className = 'fixed inset-0 z-[200] bg-slate-900/70 flex items-center justify-center p-4'; document.body.appendChild(o); }
+    o.innerHTML = `<div class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 space-y-3">${html}</div>`; return o;
+  }
+  const closeOv = () => { const o = $('acc-ov'); if (o) o.remove(); };
+  function block(title, msg, reason) {
+    ov(`<h3 class="text-lg font-extrabold text-slate-800">${esc(title)}</h3><p class="text-sm text-slate-600">${esc(msg)}</p>${waBtn(reason || 'Saya perlu bantuan akses akun', 'w-full')}<div class="flex gap-2"><button id="acc-re" class="flex-1 py-2.5 bg-brand-700 text-white font-bold rounded-xl text-sm">Cek lagi</button><button id="acc-out" class="flex-1 py-2.5 bg-slate-100 font-bold rounded-xl text-sm">Keluar</button></div>`);
+    $('acc-re').onclick = () => gate(); $('acc-out').onclick = async () => { await auth.signOut(); closeOv(); location.reload(); };
+  }
+  function profileForm() {
+    const f = (id, lb, v, ph) => `<div><label class="block text-[11px] font-bold text-slate-600 mb-1">${lb}</label><input id="${id}" value="${esc(v)}" placeholder="${ph || ''}" class="w-full px-3 py-2.5 rounded-xl border text-sm outline-none focus:ring-2 focus:ring-brand-500"></div>`;
+    ov(`<h3 class="text-lg font-extrabold text-slate-800">Lengkapi Profil Guru</h3><p class="text-xs text-slate-500">Wajib diisi sebelum membuat soal. Data terikat dengan akun Google Anda.</p>${f('pf-school', 'Nama Sekolah *', U.school)}${f('pf-name', 'Nama Guru *', U.teacherName || U.displayName)}${f('pf-nip', 'NIP (jika ada)', U.nip, 'Kosongkan bila tidak ada')}<button id="pf-save" class="w-full py-3 bg-brand-700 text-white font-bold rounded-xl">Simpan & Lanjut</button><button id="acc-out" class="w-full py-2 text-xs text-slate-500">Keluar</button>`);
+    $('acc-out').onclick = async () => { await auth.signOut(); closeOv(); location.reload(); };
+    $('pf-save').onclick = async () => {
+      const school = $('pf-school').value.trim(), name = $('pf-name').value.trim(), nip = $('pf-nip').value.trim();
+      if (!school || !name) { toast('Nama sekolah dan nama guru wajib diisi!', 'warn'); return; }
+      try { await ref(auth.currentUser.uid).update({ school, teacherName: name, nip, displayName: name, profileDone: true });
+        const c = JSON.parse(localStorage.getItem('rptCfg') || '{}'); localStorage.setItem('rptCfg', JSON.stringify({ ...c, school: c.school || school, teacher: c.teacher || name, teacherNip: c.teacherNip || nip }));
+        toast('Profil tersimpan!', 'success'); closeOv(); await load(auth.currentUser.uid); setup();
+      } catch (e) { toast('Gagal menyimpan: ' + e.message, 'error'); }
+    };
+  }
+  /* ---------- gerbang akses ---------- */
+  async function gate() {
+    const user = auth.currentUser; if (!user || busy) return; busy = true;
+    try {
+      await load(user.uid);
+      if (!U) {
+        await ref(user.uid).set({ uid: user.uid, email: user.email || '', displayName: user.displayName || '', school: '', teacherName: user.displayName || '', nip: '', profileDone: false, status: 'active', quotaQuiz: CFG.defQuiz, quotaImg: CFG.defImg, maxDevices: CFG.maxDevices, usedQuiz: 0, usedImg: 0, devices: [entry()], pending: [], createdAt: FV().serverTimestamp() });
+        await load(user.uid);
+      }
+      if (!ADMIN) {
+        if (U.status !== 'active') return block('Akun dinonaktifkan', 'Akun Anda dinonaktifkan oleh admin. Hubungi admin untuk mengaktifkan kembali.', 'Akun saya dinonaktifkan, mohon dibantu mengaktifkan kembali');
+        if (!U.devices.some(d => d.id === DID)) {
+          if (U.devices.length < U.maxDevices) { await ref(user.uid).update({ devices: FV().arrayUnion(entry()) }); await load(user.uid); }
+          else { if (!(U.pending || []).some(d => d.id === DID)) await ref(user.uid).update({ pending: FV().arrayUnion(entry()) });
+            return block('Batas perangkat tercapai', `Akun ini sudah dipakai di ${U.maxDevices} perangkat. Perangkat ini (${label()}) menunggu izin admin.`, 'Perangkat baru saya (' + label() + ') menunggu izin admin'); }
+        }
+      }
+      if (!U.profileDone) return profileForm();
+      closeOv(); setup();
+    } catch (e) { toast('Gagal memuat akun: ' + e.message, 'error'); } finally { busy = false; }
+  }
+  const quizLeft = () => CFG.promo || ADMIN ? '∞' : Math.max(0, U.quotaQuiz - U.usedQuiz), imgLeft = () => CFG.promo || ADMIN ? '∞' : Math.max(0, U.quotaImg - U.usedImg);
+  function bar() {
+    const d = $('s-dash'); if (!d || !U) return; let b = $('acc-bar');
+    if (!b) { b = document.createElement('div'); b.id = 'acc-bar'; b.className = 'text-[11px] font-semibold rounded-xl px-3 py-2 border'; d.prepend(b); }
+    b.className = 'text-[11px] font-semibold rounded-xl px-3 py-2 border ' + (CFG.promo ? 'bg-amber-50 border-amber-200 text-amber-800' : 'bg-emerald-50 border-emerald-200 text-emerald-800');
+    const t = `${CFG.promo ? '🎉 MODE PROMO — akses tanpa batas' : '🔒 Akses terbatas'} • Link soal: ${U.usedQuiz}/${CFG.promo || ADMIN ? '∞' : U.quotaQuiz} • Gambar: ${U.usedImg}/${CFG.promo || ADMIN ? '∞' : U.quotaImg} • Perangkat: ${U.devices.length}/${U.maxDevices}${ADMIN ? ' • ADMIN' : ''}`, l = waLink('');
+    b.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-2"><span>${esc(t)}</span>${l ? `<a href="${l}" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 bg-[#25D366] text-white rounded-lg pl-1 pr-2.5 py-1 font-bold"><span class="bg-white rounded-full leading-none">${WA_ICON}</span>Hubungi Admin</a>` : ''}</div>`;
+  }
+  function setup() { bar(); if (ADMIN && !adminInit) initAdmin(); updImg(); }
+  async function canPublish() {
+    const u = auth.currentUser; if (!u) return false; await load(u.uid);
+    if (!U || !U.profileDone || (!ADMIN && (U.status !== 'active' || !U.devices.some(d => d.id === DID)))) { await gate(); return false; }
+    if (!ADMIN && !CFG.promo && U.usedQuiz >= U.quotaQuiz) { limit('Kuota link soal habis', `Anda sudah memakai ${U.usedQuiz} dari ${U.quotaQuiz} link soal. Hubungi admin untuk menambah akses.`, `Kuota link soal saya habis (${U.usedQuiz}/${U.quotaQuiz}), saya ingin menambah akses`); return false; }
+    return true;
+  }
+  async function refresh() { if (auth.currentUser) { await load(auth.currentUser.uid); bar(); updImg(); } }
+
+  /* ---------- gambar soal ---------- */
+  function updImg() {
+    const box = $('simg-box'); if (!box || !U) return; const q = typeof PQ !== 'undefined' && PQ[eIdx];
+    $('simg-pv').innerHTML = q && q.img ? `<img src="${esc(q.img)}" class="max-h-28 rounded-lg border mb-1">` : '';
+    $('simg-rm').classList.toggle('hidden', !(q && q.img)); $('simg-info').textContent = `Sisa unggah gambar: ${imgLeft()}${CFG.promo || ADMIN ? '' : ' dari ' + U.quotaImg}`;
+  }
+  async function shrink(file) {
+    const bm = await createImageBitmap(file), s = Math.min(1, 1280 / Math.max(bm.width, bm.height)), cv = document.createElement('canvas'); cv.width = Math.round(bm.width * s); cv.height = Math.round(bm.height * s);
+    cv.getContext('2d').drawImage(bm, 0, 0, cv.width, cv.height);
+    for (const [t, qy] of [['image/webp', .82], ['image/webp', .6], ['image/jpeg', .6], ['image/jpeg', .45]]) { const b = await new Promise(r => cv.toBlob(r, t, qy)); if (b && b.size <= 700 * 1024) return b; }
+    throw new Error('Gambar terlalu besar setelah dikecilkan');
+  }
+  async function upload(file) {
+    await refresh(); if (!ADMIN && !CFG.promo && U.usedImg >= U.quotaImg) { limit('Kuota unggah gambar habis', `Anda sudah memakai ${U.usedImg} dari ${U.quotaImg} unggahan gambar. Hubungi admin untuk menambah akses.`, `Kuota unggah gambar saya habis (${U.usedImg}/${U.quotaImg}), saya ingin menambah akses`); return; }
+    showL('Mengunggah gambar...');
+    try { const blob = await shrink(file), r = await fetch('/api/upload', { method: 'POST', headers: { authorization: 'Bearer ' + await auth.currentUser.getIdToken(true), 'x-device-id': DID, 'content-type': blob.type }, body: blob }), j = await r.json();
+      if (!r.ok) throw new Error(j.error || 'Gagal unggah'); PQ[eIdx].img = j.url; toast('Gambar terunggah', 'success');
+    } catch (e) { if (/kuota|perangkat|dinonaktifkan/i.test(e.message)) limit('Akses dibatasi', e.message + '.', 'Saya terkendala: ' + e.message); else toast(e.message, 'error'); } finally { hideL(); await refresh(); }
+  }
+  function initImgUI() {
+    const sq = $('sq'); if (!sq || $('simg-box')) return;
+    sq.parentElement.insertAdjacentHTML('beforeend', '<div id="simg-box" class="mt-2 space-y-1"><div id="simg-pv"></div><div class="flex items-center gap-2 flex-wrap"><label class="px-3 py-1.5 bg-sky-100 text-sky-800 rounded-lg text-[11px] font-bold cursor-pointer">🖼️ Tambah / Ganti Gambar<input id="simg-file" type="file" accept="image/*" class="hidden"></label><button id="simg-rm" type="button" class="hidden px-3 py-1.5 bg-rose-100 text-rose-700 rounded-lg text-[11px] font-bold">Hapus gambar</button><span id="simg-info" class="text-[10px] text-slate-500"></span></div></div>');
+    $('simg-file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) upload(f); };
+    $('simg-file').onclick = e => { if (U && !ADMIN && !CFG.promo && U.usedImg >= U.quotaImg) { e.preventDefault(); limit('Kuota unggah gambar habis', `Anda sudah memakai ${U.usedImg} dari ${U.quotaImg} unggahan gambar. Hubungi admin untuk menambah akses.`, `Kuota unggah gambar saya habis (${U.usedImg}/${U.quotaImg}), saya ingin menambah akses`); } };
+    $('simg-rm').onclick = () => { delete PQ[eIdx].img; updImg(); };
+  }
+  /* ---------- panel admin ---------- */
+  async function initAdmin() {
+    adminInit = true; const tabs = document.querySelector('.gt').parentElement, host = $('tab-stat').parentElement;
+    const tb = document.createElement('button'); tb.className = 'gt px-4 py-3 text-xs font-bold border-b-[3px] border-transparent text-slate-500 whitespace-nowrap transition'; tb.textContent = '🛡️ Admin'; tabs.appendChild(tb);
+    const pn = document.createElement('div'); pn.id = 'tab-admin'; pn.className = 'gtc hidden space-y-4'; host.appendChild(pn);
+    tb.onclick = () => { document.querySelectorAll('.gt').forEach(x => { x.classList.remove('border-brand-600', 'text-brand-800', 'bg-white'); x.classList.add('border-transparent', 'text-slate-500'); }); tb.classList.add('border-brand-600', 'text-brand-800', 'bg-white'); document.querySelectorAll('.gtc').forEach(x => x.classList.add('hidden')); pn.classList.remove('hidden'); renderAdmin(); };
+  }
+  async function renderAdmin() {
+    const pn = $('tab-admin'); pn.innerHTML = '<p class="text-sm text-slate-400">Memuat...</p>';
+    try {
+      const snap = await db.collection('users').get(), us = []; snap.forEach(d => us.push(d.data())); us.sort((a, b) => (a.school || '').localeCompare(b.school || '') || (a.teacherName || '').localeCompare(b.teacherName || ''));
+      const nipCount = {}; us.forEach(u => { if (u.nip) nipCount[u.nip] = (nipCount[u.nip] || 0) + 1; });
+      const inp = (id, lb, v) => `<div><label class="block text-[10px] font-bold text-slate-600">${lb}</label><input id="${id}" type="number" min="0" value="${v}" class="w-24 px-2 py-1.5 border rounded-lg text-sm"></div>`;
+      let h = `<div class="bg-white border rounded-xl p-4 space-y-3"><h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">⚙️ Mode Akses</h4><label class="flex items-center gap-2 text-sm font-bold"><input type="checkbox" id="ad-promo" ${CFG.promo ? 'checked' : ''}> 🎉 Mode Promo (semua guru yang profilnya lengkap: akses tanpa batas)</label><div class="flex flex-wrap gap-3 items-end">${inp('ad-q', 'Kuota link soal (default)', CFG.defQuiz)}${inp('ad-i', 'Kuota gambar (default)', CFG.defImg)}${inp('ad-d', 'Maks perangkat (default)', CFG.maxDevices)}<button id="ad-save" class="px-4 py-2 bg-brand-700 text-white font-bold rounded-lg text-xs">💾 Simpan</button></div><p class="text-[10px] text-slate-500">Default hanya berlaku untuk pendaftar baru. Pengguna lama diubah lewat tombol "Atur" pada tabelnya.</p></div>`;
+      h += `<div class="bg-white border rounded-xl p-4 space-y-3"><h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">📞 Kontak WhatsApp, Templat Pesan & Tarif</h4><div><label class="block text-[10px] font-bold text-slate-600">Nomor WhatsApp Admin</label><input id="ad-wa" value="${esc(CFG.waNumber)}" placeholder="08123456789 atau 628123456789" class="w-full px-3 py-2 border rounded-lg text-sm"></div><div><label class="block text-[10px] font-bold text-slate-600">Templat pesan (variabel: {nama} {sekolah} {email} {alasan})</label><textarea id="ad-wat" rows="3" class="w-full px-3 py-2 border rounded-lg text-sm">${esc(CFG.waTemplate)}</textarea></div><div><label class="block text-[10px] font-bold text-slate-600">Tarif akses (satu paket per baris)</label><textarea id="ad-tarif" rows="4" placeholder="Paket 1 bulan - Rp ...&#10;Paket 1 semester - Rp ..." class="w-full px-3 py-2 border rounded-lg text-sm">${esc(CFG.tarif)}</textarea></div><div class="flex flex-wrap gap-2"><button id="ad-wa-save" class="px-4 py-2 bg-brand-700 text-white font-bold rounded-lg text-xs">💾 Simpan Kontak & Tarif</button><button id="ad-wa-test" class="px-4 py-2 bg-[#25D366] text-white font-bold rounded-lg text-xs">Uji Tautan WA</button></div></div>`;
+      h += `<div class="flex items-center gap-2"><input id="ad-find" placeholder="Cari nama / sekolah / email..." class="flex-1 px-3 py-2 border rounded-xl text-sm"><span class="text-xs font-bold text-slate-500">${us.length} pengguna</span></div><div class="overflow-x-auto"><table class="w-full text-xs border-collapse" id="ad-tbl"><thead><tr class="bg-emerald-100"><th class="border p-1.5 text-left">Guru / Sekolah</th><th class="border p-1.5">Status</th><th class="border p-1.5">Link</th><th class="border p-1.5">Gambar</th><th class="border p-1.5 text-left">Perangkat</th><th class="border p-1.5">Aksi</th></tr></thead><tbody>`;
+      us.forEach(u => { const pend = u.pending || [];
+        h += `<tr class="align-top" data-s="${esc((u.teacherName + ' ' + u.school + ' ' + u.email).toLowerCase())}"><td class="border p-1.5"><b>${esc(u.teacherName || u.displayName)}</b>${u.profileDone ? '' : ' <span class="text-rose-600">(profil belum lengkap)</span>'}<br>${esc(u.school || '-')}<br><span class="text-slate-500">NIP: ${esc(u.nip || '-')} • ${esc(u.email)}</span>${u.nip && nipCount[u.nip] > 1 ? ' <span class="text-rose-600 font-bold">⚠ NIP ganda</span>' : ''}</td><td class="border p-1.5 text-center"><span class="px-2 py-0.5 rounded-full font-bold ${u.status === 'active' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${u.status === 'active' ? 'Aktif' : 'Diblokir'}</span></td><td class="border p-1.5 text-center">${u.usedQuiz}/${u.quotaQuiz}</td><td class="border p-1.5 text-center">${u.usedImg}/${u.quotaImg}</td><td class="border p-1.5">${(u.devices || []).map(d => `<div>✅ ${esc(d.label)} <button data-a="rmdev" data-u="${u.uid}" data-d="${esc(d.id)}" class="text-rose-600 font-bold">×</button></div>`).join('')}${pend.map(d => `<div class="text-amber-700">⏳ ${esc(d.label)} <button data-a="ok" data-u="${u.uid}" data-d="${esc(d.id)}" class="px-1.5 bg-emerald-600 text-white rounded">Izinkan</button> <button data-a="no" data-u="${u.uid}" data-d="${esc(d.id)}" class="px-1.5 bg-slate-200 rounded">Tolak</button></div>`).join('')}<span class="text-slate-400">${(u.devices || []).length}/${u.maxDevices}</span></td><td class="border p-1.5 text-center space-y-1"><button data-a="tog" data-u="${u.uid}" class="block w-full px-2 py-1 rounded font-bold ${u.status === 'active' ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'}">${u.status === 'active' ? 'Blokir' : 'Aktifkan'}</button><button data-a="lim" data-u="${u.uid}" class="block w-full px-2 py-1 rounded bg-slate-100 font-bold">Atur</button></td></tr>`; });
+      pn.innerHTML = h + '</tbody></table></div>';
+      const by = id => us.find(u => u.uid === id), upd = async (id, o) => { await ref(id).update(o); renderAdmin(); };
+      $('ad-find').oninput = e => document.querySelectorAll('#ad-tbl tbody tr').forEach(r => r.classList.toggle('hidden', !r.dataset.s.includes(e.target.value.toLowerCase())));
+      $('ad-save').onclick = async () => { await db.collection('config').doc('app').set({ promo: $('ad-promo').checked, defQuiz: +$('ad-q').value || 0, defImg: +$('ad-i').value || 0, maxDevices: Math.max(1, +$('ad-d').value || 1) }, { merge: true }); await refresh(); toast('Pengaturan tersimpan', 'success'); renderAdmin(); };
+      $('ad-wa-save').onclick = async () => { await db.collection('config').doc('app').set({ waNumber: $('ad-wa').value.trim(), waTemplate: $('ad-wat').value, tarif: $('ad-tarif').value }, { merge: true }); await refresh(); toast('Kontak & tarif tersimpan', 'success'); renderAdmin(); };
+      $('ad-wa-test').onclick = () => { const l = waLink('Ini pesan uji dari panel admin'); l ? window.open(l, '_blank') : toast('Isi nomor WhatsApp lalu simpan dulu', 'warn'); };
+      pn.onclick = async e => { const b = e.target.closest('button[data-a]'); if (!b) return; const u = by(b.dataset.u), a = b.dataset.a, d = b.dataset.d; if (!u) return;
+        try {
+          if (a === 'tog') await upd(u.uid, { status: u.status === 'active' ? 'blocked' : 'active' });
+          else if (a === 'lim') { const q = prompt('Kuota link soal', u.quotaQuiz); if (q === null) return; const i = prompt('Kuota gambar', u.quotaImg); if (i === null) return; const m = prompt('Maks perangkat', u.maxDevices); if (m === null) return; await upd(u.uid, { quotaQuiz: +q || 0, quotaImg: +i || 0, maxDevices: Math.max(1, +m || 1) }); }
+          else if (a === 'ok') { const dv = [...(u.devices || []), ...(u.pending || []).filter(x => x.id === d)]; await upd(u.uid, { devices: dv, pending: (u.pending || []).filter(x => x.id !== d), maxDevices: Math.max(u.maxDevices, dv.length) }); }
+          else if (a === 'no') await upd(u.uid, { pending: (u.pending || []).filter(x => x.id !== d) });
+          else if (a === 'rmdev') { if (confirm('Hapus perangkat ini dari akun?')) await upd(u.uid, { devices: (u.devices || []).filter(x => x.id !== d) }); }
+        } catch (err) { toast('Gagal: ' + err.message, 'error'); } };
+    } catch (e) { pn.innerHTML = `<p class="text-sm text-rose-600">Gagal memuat: ${esc(e.message)}</p>`; }
+  }
+  /* ---------- sambungan ke aplikasi ---------- */
+  function wire() {
+    initImgUI(); auth.onAuthStateChanged(u => { if (u) gate(); });
+    const ed = window.editSe; window.editSe = function (i) { ed(i); updImg(); };
+    const rq = window.renderQz; window.renderQz = function () { rq(); const q = AQ[CI], o = $('qimg'); if (o) o.remove(); if (q && q.img) $('qt').insertAdjacentHTML('afterend', `<img id="qimg" src="${esc(q.img)}" class="my-3 max-h-64 max-w-full rounded-xl border object-contain">`); };
+  }
+  return { wire, canPublish, refresh, gate, waLink };
+})();
+document.addEventListener('DOMContentLoaded', () => ACC.wire());
