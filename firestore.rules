@@ -37,9 +37,11 @@ service cloud.firestore {
       allow update: if isAdmin() || (signed() && request.auth.uid == uid
         && resource.data.status == 'active'
         && (resource.data.profileDone == false || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['school','teacherName','nip','profileDone','displayName','role','mapel','kelas']))   // profil terkunci, hanya admin yang boleh mengubah
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['school','teacherName','nip','profileDone','displayName','role','mapel','kelas','usedQuiz','usedImg','devices','pending'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['school','teacherName','nip','profileDone','displayName','role','mapel','kelas','usedQuiz','usedImg','usedBytes','brandTitle','brandTagline','devices','pending'])
         && (request.resource.data.usedQuiz == resource.data.usedQuiz || (request.resource.data.usedQuiz == resource.data.usedQuiz + 1 && (cfg().get('promo', false) || resource.data.usedQuiz < resource.data.quotaQuiz)))
         && (request.resource.data.usedImg == resource.data.usedImg || (request.resource.data.usedImg == resource.data.usedImg + 1 && (cfg().get('promo', false) || resource.data.usedImg < resource.data.quotaImg)))
+        && (request.resource.data.get('usedBytes', 0) == resource.data.get('usedBytes', 0) || (request.resource.data.usedImg == resource.data.usedImg + 1 && request.resource.data.get('usedBytes', 0) > resource.data.get('usedBytes', 0) && request.resource.data.get('usedBytes', 0) - resource.data.get('usedBytes', 0) <= 204800))
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['brandTitle', 'brandTagline']) || resource.data.get('plan', 'free') == 'paid')
         && request.resource.data.devices.hasAll(resource.data.devices) && request.resource.data.devices.size() <= resource.data.maxDevices
         && request.resource.data.pending.hasAll(resource.data.pending)
         && (request.resource.data.profileDone == false || profOk(request.resource.data, resource.data)));
