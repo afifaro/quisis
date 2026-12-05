@@ -118,13 +118,17 @@ const ACC = (() => {
   function updImg() {
     const box = $('simg-box'); if (!box || !U) return; const q = typeof PQ !== 'undefined' && PQ[eIdx];
     $('simg-pv').innerHTML = q && q.img ? `<img src="${esc(q.img)}" class="max-h-28 rounded-lg border mb-1">` : '';
-    $('simg-rm').classList.toggle('hidden', !(q && q.img)); $('simg-info').textContent = `Sisa unggah gambar: ${imgLeft()}${CFG.promo || ADMIN ? '' : ' dari ' + U.quotaImg}`;
+    $('simg-rm').classList.toggle('hidden', !(q && q.img)); $('simg-info').textContent = `Maks. 200 KB/gambar • Sisa unggah: ${imgLeft()}${CFG.promo || ADMIN ? '' : ' dari ' + U.quotaImg}`;
   }
+  const IMG_MAX = 200 * 1024;   // batas unggah gambar: 200 KB
   async function shrink(file) {
-    const bm = await createImageBitmap(file), s = Math.min(1, 1280 / Math.max(bm.width, bm.height)), cv = document.createElement('canvas'); cv.width = Math.round(bm.width * s); cv.height = Math.round(bm.height * s);
-    cv.getContext('2d').drawImage(bm, 0, 0, cv.width, cv.height);
-    for (const [t, qy] of [['image/webp', .82], ['image/webp', .6], ['image/jpeg', .6], ['image/jpeg', .45]]) { const b = await new Promise(r => cv.toBlob(r, t, qy)); if (b && b.size <= 700 * 1024) return b; }
-    throw new Error('Gambar terlalu besar setelah dikecilkan');
+    const bm = await createImageBitmap(file);
+    for (const dim of [1280, 1024, 800, 640, 480]) {
+      const sc = Math.min(1, dim / Math.max(bm.width, bm.height)), cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(bm.width * sc)); cv.height = Math.max(1, Math.round(bm.height * sc));
+      cv.getContext('2d').drawImage(bm, 0, 0, cv.width, cv.height);
+      for (const t of ['image/webp', 'image/jpeg']) for (const qy of [.8, .65, .5, .4]) { const b = await new Promise(r => cv.toBlob(r, t, qy)); if (b && b.type === t && b.size <= IMG_MAX - 4096) return b; }
+    }
+    throw new Error('Gambar tidak bisa dikecilkan hingga di bawah 200 KB. Gunakan gambar yang lebih sederhana.');
   }
   async function upload(file) {
     await refresh(); if (!ADMIN && !CFG.promo && U.usedImg >= U.quotaImg) { limit('Kuota unggah gambar habis', `Anda sudah memakai ${U.usedImg} dari ${U.quotaImg} unggahan gambar. Hubungi admin untuk menambah akses.`, `Kuota unggah gambar saya habis (${U.usedImg}/${U.quotaImg}), saya ingin menambah akses`); return; }
