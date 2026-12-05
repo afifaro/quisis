@@ -18,7 +18,7 @@ export async function onRequestPost({ request, env }) {
   const pid = PID(env), base = `https://firestore.googleapis.com/v1/projects/${pid}/databases/(default)/documents`;
   const ct = (request.headers.get('content-type') || '').split(';')[0], size = +request.headers.get('content-length') || 0;
   if (!['image/webp', 'image/jpeg', 'image/png'].includes(ct)) return J({ error: 'Format harus WebP/JPEG/PNG' }, 415);
-  if (size > 800 * 1024) return J({ error: 'Ukuran gambar maksimal 800 KB' }, 413);
+  if (size > 200 * 1024) return J({ error: 'Ukuran gambar maksimal 200 KB' }, 413);
   const tok = (request.headers.get('authorization') || '').replace(/^Bearer /, '');
   let pl; try { pl = await verify(tok, pid); } catch (e) { return J({ error: 'Sesi tidak valid, login ulang' }, 401); }
   const uid = pl.sub, H = { authorization: 'Bearer ' + tok }, did = request.headers.get('x-device-id') || '';
@@ -36,7 +36,7 @@ export async function onRequestPost({ request, env }) {
     const pr = await fetch(`${base}/users/${uid}?updateMask.fieldPaths=usedImg&currentDocument.updateTime=${encodeURIComponent(ud.updateTime)}`, { method: 'PATCH', headers: { ...H, 'content-type': 'application/json' }, body: JSON.stringify({ fields: { usedImg: { integerValue: String(used + 1) } } }) });
     if (!pr.ok) return J({ error: 'Gagal memperbarui kuota, coba lagi' }, 409);
   }
-  const buf = await request.arrayBuffer(); if (buf.byteLength > 800 * 1024) return J({ error: 'Ukuran gambar maksimal 800 KB' }, 413);
+  const buf = await request.arrayBuffer(); if (buf.byteLength > 200 * 1024) return J({ error: 'Ukuran gambar maksimal 200 KB' }, 413);
   const key = `q/${uid}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ct.split('/')[1]}`;
   await env.IMAGES.put(key, buf, { httpMetadata: { contentType: ct } });
   return J({ url: '/img/' + key });
