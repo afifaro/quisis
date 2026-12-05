@@ -26,6 +26,10 @@ export async function onRequestPost({ request, env }) {
   const [ur, cr, ar] = await Promise.all([g('users/' + uid), g('config/app'), g('admins/' + uid)]);
   if (!ur.ok) return J({ error: 'Profil belum dibuat' }, 403);
   const ud = await ur.json(), f = ud.fields || {}, admin = ar.ok, promo = cr.ok && val(((await cr.json()).fields || {}).promo) === true;
+  const buf = await request.arrayBuffer(); if (buf.byteLength > 200 * 1024) return J({ error: 'Ukuran gambar maksimal 200 KB' }, 413);
+  const bytes = (val(f.usedBytes) || 0) + buf.byteLength;
+  const patch = (mask, fields) => fetch(`${base}/users/${uid}?${mask.map(m => 'updateMask.fieldPaths=' + m).join('&')}&currentDocument.updateTime=${encodeURIComponent(ud.updateTime)}`, { method: 'PATCH', headers: { ...H, 'content-type': 'application/json' }, body: JSON.stringify({ fields }) });
+  if (admin) await patch(['usedBytes'], { usedBytes: { integerValue: String(bytes) } });
   if (!admin) {
     const devs = ((f.devices || {}).arrayValue || {}).values || [];
     if (val(f.status) !== 'active') return J({ error: 'Akun dinonaktifkan' }, 403);
@@ -33,10 +37,9 @@ export async function onRequestPost({ request, env }) {
     if (!devs.some(d => val(d.mapValue.fields.id) === did)) return J({ error: 'Perangkat belum disetujui admin' }, 403);
     const used = val(f.usedImg) || 0;
     if (!promo && used >= (val(f.quotaImg) || 0)) return J({ error: `Kuota unggah gambar habis (${used}/${val(f.quotaImg) || 0})` }, 403);
-    const pr = await fetch(`${base}/users/${uid}?updateMask.fieldPaths=usedImg&currentDocument.updateTime=${encodeURIComponent(ud.updateTime)}`, { method: 'PATCH', headers: { ...H, 'content-type': 'application/json' }, body: JSON.stringify({ fields: { usedImg: { integerValue: String(used + 1) } } }) });
+    const pr = await patch(['usedImg', 'usedBytes'], { usedImg: { integerValue: String(used + 1) }, usedBytes: { integerValue: String(bytes) } });
     if (!pr.ok) return J({ error: 'Gagal memperbarui kuota, coba lagi' }, 409);
   }
-  const buf = await request.arrayBuffer(); if (buf.byteLength > 200 * 1024) return J({ error: 'Ukuran gambar maksimal 200 KB' }, 413);
   const key = `q/${uid}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ct.split('/')[1]}`;
   await env.IMAGES.put(key, buf, { httpMetadata: { contentType: ct } });
   return J({ url: '/img/' + key });
