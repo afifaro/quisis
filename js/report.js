@@ -180,12 +180,12 @@ const RPT = (() => {
         `<div class="pet"><b>Petunjuk:</b> Berdoalah sebelum mengerjakan. Tulis nama dan kelas pada kolom yang tersedia. Kerjakan soal yang mudah terlebih dahulu.</div>`;
       const og = (q, sym) => { const short = q.options.every(o => String(o).length <= 22); return `<div class="og" style="grid-template-columns:${short ? '1fr 1fr' : '1fr'}">${q.options.map((o, k) => `<div>${sym}${L[k]}. ${esc(o)}</div>`).join('')}</div>`; };
       const sections = [
-        ['PG', 'PILIHAN GANDA', 'Pilih satu jawaban yang paling tepat dengan memberi tanda silang (X).', (q, i) => `<div class="q"><span class="n">${i + 1}.</span>${esc(q.q)}${im(q)}${og(q, '')}</div>`],
-        ['PM', 'PILIHAN GANDA MAJEMUK', 'Centang semua jawaban yang benar. Mencentang semua pilihan dianggap salah.', (q, i) => `<div class="q"><span class="n">${i + 1}.</span>${esc(q.q)}${im(q)}${og(q, '☐ ')}</div>`],
-        ['BS', 'BENAR / SALAH', 'Lingkari B jika pernyataan benar atau S jika salah.', (q, i) => `<div class="q" style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1"><span class="n">${i + 1}.</span>${esc(q.q)}${im(q)}</div><div style="white-space:nowrap"><span class="bx">B</span><span class="bx">S</span></div></div>`],
-        ['MJ', 'MENJODOHKAN', 'Tuliskan huruf pasangan yang tepat pada kurung di depan nomor.', (q, i) => { const rs = shufS((q.pairs || []).map(p => p.r), i + 5); return `<div class="q"><span class="n">${i + 1}.</span>${esc(q.q)}${im(q)}<div class="mj"><div>${(q.pairs || []).map((p, k) => `<div style="margin:3px 0"><span class="bl"></span> ${k + 1}. ${esc(p.l)}</div>`).join('')}</div><div>${rs.map((r, k) => `<div style="margin:3px 0">${L[k]}. ${esc(r)}</div>`).join('')}</div></div></div>`; }],
-        ['AN', 'ISIAN SINGKAT', 'Tulis jawaban yang tepat pada tempat yang disediakan.', (q, i) => `<div class="q"><span class="n">${i + 1}.</span>${esc(q.q)}${im(q)}<div class="ln" style="margin-top:8px"></div></div>`],
-        ['UR', 'URAIAN', 'Jawablah dengan jelas dan lengkap.', (q, i) => `<div class="q"><span class="n">${i + 1}.</span>${esc(q.q)}${im(q)}<span class="sk">Skor maks ${mx}</span>${'<div class="ln"></div>'.repeat(5)}</div>`]
+        ['PG', 'PILIHAN GANDA', 'Pilih satu jawaban yang paling tepat dengan memberi tanda silang (X).', (q, i) => `<div class="q"><span class="n">${i + 1}.</span>${qHtml(q, location.origin)}${og(q, '')}</div>`],
+        ['PM', 'PILIHAN GANDA MAJEMUK', 'Centang semua jawaban yang benar. Mencentang semua pilihan dianggap salah.', (q, i) => `<div class="q"><span class="n">${i + 1}.</span>${qHtml(q, location.origin)}${og(q, '☐ ')}</div>`],
+        ['BS', 'BENAR / SALAH', 'Lingkari B jika pernyataan benar atau S jika salah.', (q, i) => `<div class="q" style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1"><span class="n">${i + 1}.</span>${qHtml(q, location.origin)}</div><div style="white-space:nowrap"><span class="bx">B</span><span class="bx">S</span></div></div>`],
+        ['MJ', 'MENJODOHKAN', 'Tuliskan huruf pasangan yang tepat pada kurung di depan nomor.', (q, i) => { const rs = shufS((q.pairs || []).map(p => p.r), i + 5); return `<div class="q"><span class="n">${i + 1}.</span>${qHtml(q, location.origin)}<div class="mj"><div>${(q.pairs || []).map((p, k) => `<div style="margin:3px 0"><span class="bl"></span> ${k + 1}. ${esc(p.l)}</div>`).join('')}</div><div>${rs.map((r, k) => `<div style="margin:3px 0">${L[k]}. ${esc(r)}</div>`).join('')}</div></div></div>`; }],
+        ['AN', 'ISIAN SINGKAT', 'Tulis jawaban yang tepat pada tempat yang disediakan.', (q, i) => `<div class="q"><span class="n">${i + 1}.</span>${qHtml(q, location.origin)}<div class="ln" style="margin-top:8px"></div></div>`],
+        ['UR', 'URAIAN', 'Jawablah dengan jelas dan lengkap.', (q, i) => `<div class="q"><span class="n">${i + 1}.</span>${qHtml(q, location.origin)}<span class="sk">Skor maks ${mx}</span>${'<div class="ln"></div>'.repeat(5)}</div>`]
       ];
       let letter = 0; const used = [];
       sections.forEach(([t, name, hint, f]) => { const l = by(t); if (!l.length) return; used.push([t, name, l, String.fromCharCode(65 + letter)]); h += `<div class="sec"><b>${String.fromCharCode(65 + letter++)}. ${name}</b><span>${hint}</span></div>` + l.map(f).join(''); });
@@ -200,7 +200,7 @@ const RPT = (() => {
 
   /* ---------- data siswa (roster) ---------- */
   function joinRoster(d) {
-    window.RPT_Q = d; window.RPT_ID = null; const b0 = $('bgo'); if (b0._orig) b0.onclick = b0._orig;
+    window.RPT_Q = d; window.RPT_ID = null; try { ACC.applyBrand(d.brand || null); } catch (e) { } const b0 = $('bgo'); if (b0._orig) b0.onclick = b0._orig;
     const r = d.roster || []; if (!r.length) return;
     let dl = $('rp-dl'); if (!dl) { dl = document.createElement('datalist'); dl.id = 'rp-dl'; document.body.appendChild(dl); }
     const inp = $('jn'), sel = $('jk'), fill = () => { dl.innerHTML = r.filter(x => !sel.value || x.class === sel.value).map(x => `<option value="${esc(x.name)}">`).join(''); };
@@ -412,6 +412,19 @@ const RPT = (() => {
     };
   }
   /* ---------- profil, mode ujian terkunci, kesempatan mengerjakan ---------- */
+  const nl = t => esc(t).replace(/\n/g, '<br>');
+  function qHtml(q, base = '') {   // teks soal + gambar sesuai posisi: atas, bawah, kiri, kanan, tengah (teks atas & bawah), sisi (teks kiri & kanan)
+    const M = '{gambar}', t = String(q.q || ''), full = t.replace(M, '').trim(), src = q.img ? esc(base + q.img) : '', pos = q.imgPos || 'atas';
+    if (!src) return nl(full);
+    const parts = t.includes(M) ? t.split(M) : [t, ''], a = parts[0].trim(), b = parts.slice(1).join('').trim();
+    const im = (st = 'max-width:100%;max-height:240px;object-fit:contain;border-radius:8px') => `<img src="${src}" style="${st}">`;
+    if (pos === 'bawah') return `${nl(full)}<div style="margin:8px 0">${im()}</div>`;
+    if (pos === 'kiri') return `<div style="display:flex;gap:12px;align-items:flex-start"><div style="flex:0 0 38%">${im()}</div><div style="flex:1">${nl(full)}</div></div>`;
+    if (pos === 'kanan') return `<div style="display:flex;gap:12px;align-items:flex-start"><div style="flex:1">${nl(full)}</div><div style="flex:0 0 38%">${im()}</div></div>`;
+    if (pos === 'tengah') return `${nl(a)}<div style="margin:8px 0;text-align:center">${im()}</div>${nl(b)}`;
+    if (pos === 'sisi') return `<div style="display:flex;gap:12px;align-items:center"><div style="flex:1">${nl(a)}</div><div style="flex:0 0 38%">${im()}</div><div style="flex:1">${nl(b)}</div></div>`;
+    return `<div style="margin:8px 0">${im()}</div>${nl(full)}`;
+  }
   function showProfile(p) {
     const b = $('rc-prof'); if (!b) return;
     b.innerHTML = p ? `<div class="font-bold text-emerald-900 mb-1">Data dari Profil Akun (otomatis dipakai di laporan & cetak soal)</div><div>Sekolah: <b>${esc(p.school) || '-'}</b></div><div>Guru: <b>${esc(p.teacher) || '-'}</b> • NIP: <b>${esc(p.nip) || '-'}</b></div><div>${p.role ? (p.role === 'guru_kelas' ? 'Guru Kelas' : 'Mapel: <b>' + (p.mapel || []).map(esc).join(', ') + '</b>') + ' • Kelas: <b>' + (p.kelas || []).map(esc).join(', ') + '</b>' : '<span class="text-amber-700">Mapel/kelas belum diisi — hubungi admin</span>'}</div><div class="text-[10px] text-slate-500">Akun dibatasi ${p.maxMapel || 1} mapel & ${p.maxKelas || 1} kelas. Daftar siswa hanya boleh untuk kelas di profil.</div><div class="mt-1 text-[10px] text-slate-500">🔒 Data profil terkunci. Perubahan dan penambahan mapel/kelas memerlukan izin admin.</div><button type="button" onclick="ACC.requestProfileChange()" class="mt-2 px-3 py-1 bg-white border rounded-lg font-bold text-[11px]">Minta Tambah Mapel/Kelas atau Ubah Profil</button>` : 'Memuat profil...';
@@ -486,6 +499,6 @@ const RPT = (() => {
       }; draw();
     } catch (e) { toast('Gagal: ' + e.message, 'error'); }
   }
-  return { showProfile, pubOpts, setupExam, useAttempt, renderCharts, setupUI, setupUR, setupTypes, decorateList, joinRoster, roster };
+  return { qHtml, showProfile, pubOpts, setupExam, useAttempt, renderCharts, setupUI, setupUR, setupTypes, decorateList, joinRoster, roster };
 })();
 document.addEventListener('DOMContentLoaded', () => { RPT.setupUI(); RPT.setupUR(); RPT.setupTypes(); RPT.setupExam(); });
