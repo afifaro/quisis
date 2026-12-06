@@ -19,10 +19,11 @@ const ACC = (() => {
     $('acc-x').onclick = closeOv;
   }
   const fmt = n => n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : n < 1073741824 ? (n / 1048576).toFixed(2) + ' MB' : (n / 1073741824).toFixed(3) + ' GB';
-  const brandOf = u => (u && (ADMIN || u.plan === 'paid')) ? { title: (u.brandTitle || u.school || '').trim(), tagline: (u.brandTagline || '').trim() } : null;
+  const brandOf = u => (u && (ADMIN || u.plan === 'paid')) ? { title: (u.brandTitle || u.school || '').trim(), tagline: (u.brandTagline || '').trim(), logo: u.brandLogo || '' } : null;
   const BR = {};
   function applyBrand(b) {
     ['brand-t1', 'brand-t2', 'brand-s2', 'hsub', 'brand-f'].forEach(i => { const e = $(i); if (e && !(i in BR)) BR[i] = e.textContent; });
+    const lg = $('brand-logo'); if (lg) { if (!('logo' in BR)) BR.logo = lg.innerHTML; lg.innerHTML = b && b.logo ? `<img src="${esc(b.logo)}" alt="" class="w-full h-full object-cover">` : BR.logo; }
     const t = b && b.title, sg = b && b.tagline, set = (i, v) => { const e = $(i); if (e) e.textContent = v || BR[i]; };
     set('brand-t1', t); set('brand-t2', t); set('brand-s2', sg); set('hsub', sg);
     const f = $('brand-f'); if (f) f.textContent = (t || sg) ? `© ${new Date().getFullYear()} ${t || 'Platform Kuis Interaktif'}${sg ? ' — ' + sg : ''}` : BR['brand-f'];
@@ -34,8 +35,13 @@ const ACC = (() => {
     const head = '<h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">🏷️ Judul & Teks Aplikasi</h4>';
     if (!(ADMIN || U.plan === 'paid')) { c.innerHTML = `${head}<p class="text-xs text-slate-500">Fitur akun berbayar: judul "Platform Kuis Interaktif" diganti nama sekolah Anda, dan teks "CSV pemisah backslash + AI Generator + Analisis Excel" diganti kalimat sendiri, misalnya alamat sekolah. Tampil juga di halaman siswa.</p>${waBtn('Saya ingin mengaktifkan akun berbayar / kustom judul aplikasi', 'w-full')}`; return; }
     const inp = (id, lb, v, ph) => `<div><label class="block text-[11px] font-bold text-slate-600 mb-1">${lb}</label><input id="${id}" value="${esc(v)}" placeholder="${esc(ph)}" class="w-full px-3 py-2 rounded-lg border text-sm"></div>`;
-    c.innerHTML = `${head}${inp('br-t', 'Judul aplikasi (kosong = nama sekolah dari profil)', U.brandTitle || '', U.school)}${inp('br-s', 'Teks di bawah judul (mis. alamat sekolah)', U.brandTagline || '', 'Jl. Merdeka No. 1, Bandung')}<button id="br-save" class="px-4 py-2 bg-brand-700 text-white font-bold rounded-xl text-xs">💾 Simpan Tampilan</button>`;
-    $('br-save').onclick = async () => { try { await ref(auth.currentUser.uid).update({ brandTitle: $('br-t').value.trim(), brandTagline: $('br-s').value.trim() }); await load(auth.currentUser.uid); applyBrand(brandOf(U)); toast('Tampilan tersimpan', 'success'); } catch (e) { toast('Gagal: ' + e.message, 'error'); } };
+    c.innerHTML = `${head}${inp('br-t', 'Judul aplikasi (kosong = nama sekolah dari profil)', U.brandTitle || '', U.school)}${inp('br-s', 'Teks di bawah judul (mis. alamat sekolah)', U.brandTagline || '', 'Jl. Merdeka No. 1, Bandung')}<div><label class="block text-[11px] font-bold text-slate-600 mb-1">Logo di samping judul (maks. 100 KB, bawaan: logo aplikasi)</label><div class="flex items-center gap-2 flex-wrap"><div id="br-pv" class="w-10 h-10 rounded-xl bg-amber-300 flex items-center justify-center overflow-hidden border"></div><label class="px-3 py-1.5 bg-sky-100 text-sky-800 rounded-lg text-[11px] font-bold cursor-pointer">Unggah Logo<input id="br-file" type="file" accept="image/*" class="hidden"></label><button type="button" id="br-def" class="px-3 py-1.5 bg-slate-100 rounded-lg text-[11px] font-bold">Pakai logo bawaan</button></div></div><button id="br-save" class="px-4 py-2 bg-brand-700 text-white font-bold rounded-xl text-xs">💾 Simpan Tampilan</button>`;
+    let logoUrl = U.brandLogo || ''; const pv = () => { $('br-pv').innerHTML = logoUrl ? `<img src="${esc(logoUrl)}" class="w-full h-full object-cover">` : '📝'; }; pv();
+    $('br-def').onclick = () => { logoUrl = ''; pv(); };
+    $('br-file').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; showL('Mengunggah logo...');
+      try { const blob = await shrink(f, 100 * 1024, [256, 192, 128, 96]), r = await fetch('/api/upload?kind=logo', { method: 'POST', headers: { authorization: 'Bearer ' + await auth.currentUser.getIdToken(true), 'x-device-id': DID, 'content-type': blob.type }, body: blob }), j = await r.json(); if (!r.ok) throw new Error(j.error || 'Gagal unggah logo'); logoUrl = j.url; pv(); toast('Logo terunggah. Klik Simpan Tampilan.', 'success'); }
+      catch (er) { toast(er.message, 'error'); } finally { hideL(); } };
+    $('br-save').onclick = async () => { try { await ref(auth.currentUser.uid).update({ brandTitle: $('br-t').value.trim(), brandTagline: $('br-s').value.trim(), brandLogo: logoUrl }); await load(auth.currentUser.uid); applyBrand(brandOf(U)); toast('Tampilan tersimpan', 'success'); } catch (e) { toast('Gagal: ' + e.message, 'error'); } };
   }
   async function load(uid) {
     const [u, c, a] = await Promise.all([ref(uid).get(), db.collection('config').doc('app').get().catch(() => null), db.collection('admins').doc(uid).get().catch(() => null)]);
@@ -140,14 +146,14 @@ const ACC = (() => {
     $('simg-rm').classList.toggle('hidden', !(q && q.img)); $('simg-posbox').classList.toggle('hidden', !(q && q.img)); if (q && q.img) $('simg-pos').value = q.imgPos || 'atas'; $('simg-info').textContent = `Maks. 200 KB/gambar • Sisa unggah: ${imgLeft()}${CFG.promo || ADMIN ? '' : ' dari ' + U.quotaImg}`;
   }
   const IMG_MAX = 200 * 1024;   // batas unggah gambar: 200 KB
-  async function shrink(file) {
+  async function shrink(file, limit = IMG_MAX, dims = [1280, 1024, 800, 640, 480]) {
     const bm = await createImageBitmap(file);
-    for (const dim of [1280, 1024, 800, 640, 480]) {
+    for (const dim of dims) {
       const sc = Math.min(1, dim / Math.max(bm.width, bm.height)), cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(bm.width * sc)); cv.height = Math.max(1, Math.round(bm.height * sc));
       cv.getContext('2d').drawImage(bm, 0, 0, cv.width, cv.height);
-      for (const t of ['image/webp', 'image/jpeg']) for (const qy of [.8, .65, .5, .4]) { const b = await new Promise(r => cv.toBlob(r, t, qy)); if (b && b.type === t && b.size <= IMG_MAX - 4096) return b; }
+      for (const t of ['image/webp', 'image/jpeg']) for (const qy of [.8, .65, .5, .4]) { const b = await new Promise(r => cv.toBlob(r, t, qy)); if (b && b.type === t && b.size <= limit - 4096) return b; }
     }
-    throw new Error('Gambar tidak bisa dikecilkan hingga di bawah 200 KB. Gunakan gambar yang lebih sederhana.');
+    throw new Error(`Gambar tidak bisa dikecilkan hingga di bawah ${Math.round(limit / 1024)} KB. Gunakan gambar yang lebih sederhana.`);
   }
   async function upload(file) {
     await refresh(); if (!ADMIN && !CFG.promo && U.usedImg >= U.quotaImg) { limit('Kuota unggah gambar habis', `Anda sudah memakai ${U.usedImg} dari ${U.quotaImg} unggahan gambar. Hubungi admin untuk menambah akses.`, `Kuota unggah gambar saya habis (${U.usedImg}/${U.quotaImg}), saya ingin menambah akses`); return; }

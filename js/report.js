@@ -113,10 +113,10 @@ const RPT = (() => {
     const b = (role, nm, nip) => `<div style="width:44%;text-align:center"><div>${role}</div><div style="height:70px"></div><div style="font-weight:700;text-decoration:underline">${esc(nm) || '(................................)'}</div><div>NIP. ${esc(nip) || '.............................'}</div></div>`;
     return `<div style="margin-top:28px;break-inside:avoid;font-size:12px"><div style="text-align:right;margin-bottom:6px">${sigDate()}</div><div style="display:flex;justify-content:space-between">${b('Mengetahui,<br>Kepala Sekolah', c.head, c.headNip)}${b('<br>Guru Mata Pelajaran', c.teacher, c.teacherNip)}</div></div>`;
   }
-  function openPrint(html, title) {
+  function openPrint(html, title, paper) {
     const w = window.open('', '_blank');
     if (!w) { toast('Pop-up diblokir. Izinkan pop-up lalu ulangi.', 'warn'); return; }
-    w.document.write(`<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>${esc(title)}</title><style>@page{size:A4;margin:14mm}*{box-sizing:border-box}body{font-family:Arial,sans-serif;font-size:12px;color:#0f172a;-webkit-print-color-adjust:exact;print-color-adjust:exact}table{width:100%;border-collapse:collapse;margin:6px 0}th,td{border:1px solid #64748b;padding:4px 6px;text-align:left}th{background:#dcfce7}.kop{text-align:center;border-bottom:3px double #000;padding-bottom:6px;margin-bottom:10px}${CSS}</style></head><body>${html}<script>addEventListener('load',()=>setTimeout(()=>print(),300))<\/script></body></html>`);
+    w.document.write(`<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>${esc(title)}</title><style>@page{size:${paper === 'F4' ? '215mm 330mm' : 'A4'};margin:${paper === 'F4' ? '12mm 14mm' : '14mm'}}*{box-sizing:border-box}body{font-family:Arial,sans-serif;font-size:12px;color:#0f172a;-webkit-print-color-adjust:exact;print-color-adjust:exact}table{width:100%;border-collapse:collapse;margin:6px 0}th,td{border:1px solid #64748b;padding:4px 6px;text-align:left}th{background:#dcfce7}.kop{text-align:center;border-bottom:3px double #000;padding-bottom:6px;margin-bottom:10px}${CSS}</style></head><body>${html}<script>addEventListener('load',()=>setTimeout(()=>print(),300))<\/script></body></html>`);
     w.document.close();
   }
   function pdf() {
@@ -169,13 +169,24 @@ const RPT = (() => {
 
   /* ---------- cetak soal ---------- */
   const shufS = (arr, seed) => { const a = [...arr]; let s = seed || 7; for (let i = a.length - 1; i > 0; i--) { s = (s * 9301 + 49297) % 233280; const j = Math.floor(s / 233280 * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const urLines = (q, opt) => opt.lines > 0 ? opt.lines : (q.lines > 0 ? Math.min(15, q.lines) : Math.max(2, Math.min(8, Math.ceil(String(q.answer || '').length / 90) || 4)));
+  function askPrint() {
+    return new Promise(res => {
+      const sv = ld('rptPrint', { paper: 'F4', hemat: true, lm: 'auto', ln: 4 }), o = document.createElement('div'); o.className = 'fixed inset-0 z-[200] bg-slate-900/60 flex items-center justify-center p-4';
+      o.innerHTML = `<div class="bg-white rounded-2xl p-5 w-full max-w-sm space-y-3"><h3 class="font-extrabold text-slate-800">🖨️ Opsi Cetak Soal</h3><div><label class="block text-[11px] font-bold text-slate-600 mb-1">Ukuran kertas</label><select id="pr-paper" class="w-full px-3 py-2 rounded-lg border text-sm bg-white"><option value="F4" ${sv.paper === 'F4' ? 'selected' : ''}>F4 / Folio (21,5 × 33 cm)</option><option value="A4" ${sv.paper === 'A4' ? 'selected' : ''}>A4 (21 × 29,7 cm)</option></select></div><label class="flex items-center gap-2 text-sm"><input type="checkbox" id="pr-hemat" ${sv.hemat ? 'checked' : ''}> Hemat halaman (spasi lebih rapat)</label><div class="flex items-center gap-2 text-sm flex-wrap"><span>Baris jawaban uraian:</span><select id="pr-lm" class="px-2 py-1 rounded-lg border bg-white"><option value="auto" ${sv.lm === 'auto' ? 'selected' : ''}>Otomatis</option><option value="fix" ${sv.lm === 'fix' ? 'selected' : ''}>Tetap</option></select><input id="pr-ln" type="number" min="1" max="15" value="${sv.ln}" class="w-16 px-2 py-1 border rounded-lg text-center ${sv.lm === 'fix' ? '' : 'hidden'}"><span class="text-[10px] text-slate-500 w-full">Otomatis: menyesuaikan panjang kunci jawaban. Atau isi jumlah baris per soal di editor soal.</span></div><label class="flex items-center gap-2 text-sm"><input type="checkbox" id="pr-key"> Sertakan halaman kunci jawaban</label><div class="flex gap-2"><button id="pr-go" class="flex-1 py-2.5 bg-brand-700 text-white font-bold rounded-xl text-sm">Cetak</button><button id="pr-x" class="flex-1 py-2.5 bg-slate-100 font-bold rounded-xl text-sm">Batal</button></div></div>`;
+      document.body.appendChild(o); const g = i => o.querySelector('#' + i);
+      g('pr-lm').onchange = () => g('pr-ln').classList.toggle('hidden', g('pr-lm').value !== 'fix');
+      g('pr-x').onclick = () => { o.remove(); res(null); };
+      g('pr-go').onclick = () => { const v = { paper: g('pr-paper').value, hemat: g('pr-hemat').checked, lm: g('pr-lm').value, ln: Math.max(1, Math.min(15, parseInt(g('pr-ln').value) || 4)) }; localStorage.setItem('rptPrint', JSON.stringify(v)); o.remove(); res({ ...v, key: g('pr-key').checked, lines: v.lm === 'fix' ? v.ln : 0 }); };
+    });
+  }
   async function printQuiz(code) {
     try {
       const d = (await db.collection('quizzes').doc(code).get()).data(), c = cfg(), qs = d.questions || [], L = 'ABCDEFGHIJKLMNOP';
-      const key = confirm('Sertakan halaman KUNCI JAWABAN untuk guru?'), by = t => qs.filter(q => q.type === t), mx = d.urMax || 10;
+      const opt = await askPrint(); if (!opt) return; const key = opt.key, by = t => qs.filter(q => q.type === t), mx = d.urMax || 10;
       const im = q => q.img ? `<div style="margin:4px 0 4px 24px"><img src="${location.origin}${q.img}" style="max-width:70%;max-height:170px;object-fit:contain"></div>` : '';
       const CSSP = `<style>.idt{width:100%;border:1.5px solid #111;border-collapse:collapse;margin:0 0 8px}.idt td{border:none;padding:4px 8px;font-size:12px}.idt .v{border-bottom:1px dotted #333}.idt .nl{width:92px;border-left:1.5px solid #111;text-align:center;vertical-align:top;font-weight:700;font-size:12px}.pet{font-size:11px;border:1px solid #94a3b8;border-radius:4px;padding:5px 8px;margin-bottom:6px;background:#f8fafc}.sec{background:#e5e7eb;border-left:6px solid #166534;padding:5px 10px;margin:14px 0 6px;font-size:12.5px;break-after:avoid}.sec span{font-weight:400;font-size:11px;margin-left:6px}.q{margin:7px 0;break-inside:avoid;line-height:1.45}.q .n{display:inline-block;min-width:22px;font-weight:700}.og{display:grid;gap:2px 18px;margin:3px 0 0 24px}.bx{display:inline-block;width:22px;height:22px;line-height:20px;text-align:center;border:1.2px solid #111;border-radius:50%;font-weight:700;margin-left:6px;font-size:11px}.ln{border-bottom:1px dotted #475569;height:23px;margin-left:24px}.mj{display:grid;grid-template-columns:1.2fr 1fr;gap:3px 30px;margin:4px 0 0 24px}.bl{display:inline-block;min-width:46px;border-bottom:1px solid #111;text-align:center}.sk{float:right;font-size:10px;border:1px solid #111;padding:1px 6px}</style>`;
-      let h = CSSP + kop(`<b style="font-size:14px">LEMBAR SOAL — ${esc(d.title).toUpperCase()}</b><br>${esc(d.subject || '')}${d.target ? ' • Kelas ' + esc(d.target) : ''}`) +
+      let h = CSSP + (opt.hemat ? '<style>.q{margin:4px 0!important;line-height:1.35}.sec{margin:9px 0 4px!important}.ln{height:20px!important}.pet{display:none}</style>' : '') + kop(`<b style="font-size:14px">LEMBAR SOAL — ${esc(d.title).toUpperCase()}</b><br>${esc(d.subject || '')}${d.target ? ' • Kelas ' + esc(d.target) : ''}`) +
         `<table class="idt"><tr><td width="15%">Nama</td><td class="v" width="38%"></td><td width="13%">Kelas</td><td class="v"></td><td class="nl" rowspan="3">NILAI</td></tr><tr><td>Hari / Tanggal</td><td class="v"></td><td>No. Absen</td><td class="v"></td></tr><tr><td>Waktu</td><td>${d.duration || 60} menit</td><td>Jumlah soal</td><td>${qs.length} butir</td></tr></table>` +
         `<div class="pet"><b>Petunjuk:</b> Berdoalah sebelum mengerjakan. Tulis nama dan kelas pada kolom yang tersedia. Kerjakan soal yang mudah terlebih dahulu.</div>`;
       const og = (q, sym) => { const short = q.options.every(o => String(o).length <= 22); return `<div class="og" style="grid-template-columns:${short ? '1fr 1fr' : '1fr'}">${q.options.map((o, k) => `<div>${sym}${L[k]}. ${esc(o)}</div>`).join('')}</div>`; };
@@ -185,7 +196,7 @@ const RPT = (() => {
         ['BS', 'BENAR / SALAH', 'Lingkari B jika pernyataan benar atau S jika salah.', (q, i) => `<div class="q" style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1"><span class="n">${i + 1}.</span>${qHtml(q, location.origin)}</div><div style="white-space:nowrap"><span class="bx">B</span><span class="bx">S</span></div></div>`],
         ['MJ', 'MENJODOHKAN', 'Tuliskan huruf pasangan yang tepat pada kurung di depan nomor.', (q, i) => { const rs = shufS((q.pairs || []).map(p => p.r), i + 5); return `<div class="q"><span class="n">${i + 1}.</span>${qHtml(q, location.origin)}<div class="mj"><div>${(q.pairs || []).map((p, k) => `<div style="margin:3px 0"><span class="bl"></span> ${k + 1}. ${esc(p.l)}</div>`).join('')}</div><div>${rs.map((r, k) => `<div style="margin:3px 0">${L[k]}. ${esc(r)}</div>`).join('')}</div></div></div>`; }],
         ['AN', 'ISIAN SINGKAT', 'Tulis jawaban yang tepat pada tempat yang disediakan.', (q, i) => `<div class="q"><span class="n">${i + 1}.</span>${qHtml(q, location.origin)}<div class="ln" style="margin-top:8px"></div></div>`],
-        ['UR', 'URAIAN', 'Jawablah dengan jelas dan lengkap.', (q, i) => `<div class="q"><span class="n">${i + 1}.</span>${qHtml(q, location.origin)}<span class="sk">Skor maks ${mx}</span>${'<div class="ln"></div>'.repeat(5)}</div>`]
+        ['UR', 'URAIAN', 'Jawablah dengan jelas dan lengkap.', (q, i) => `<div class="q"><span class="n">${i + 1}.</span>${qHtml(q, location.origin)}<span class="sk">Skor maks ${mx}</span>${'<div class="ln"></div>'.repeat(urLines(q, opt))}</div>`]
       ];
       let letter = 0; const used = [];
       sections.forEach(([t, name, hint, f]) => { const l = by(t); if (!l.length) return; used.push([t, name, l, String.fromCharCode(65 + letter)]); h += `<div class="sec"><b>${String.fromCharCode(65 + letter++)}. ${name}</b><span>${hint}</span></div>` + l.map(f).join(''); });
@@ -194,7 +205,7 @@ const RPT = (() => {
         const f = (q, i) => t === 'PG' ? L[q.answer] : t === 'PM' ? (q.answer || []).map(k => L[k]).join(', ') : t === 'BS' ? (q.answer === 0 ? 'BENAR' : 'SALAH') : t === 'MJ' ? (() => { const rs = shufS((q.pairs || []).map(p => p.r), i + 5); return (q.pairs || []).map((p, k) => `${k + 1}→${L[rs.indexOf(p.r)]}`).join(' ') })() : esc(q.answer);
         return `<p style="margin:10px 0 3px"><b>${ltr}. ${name}</b></p>` + (t === 'UR' ? l.map((q, i) => `<p style="margin:3px 0"><b>${i + 1}.</b> ${f(q, i)}</p>`).join('') : `<p style="line-height:1.8">${l.map((q, i) => `<b>${i + 1}.</b> ${f(q, i)}`).join(' &nbsp;|&nbsp; ')}</p>`);
       }).join('') + '</div>';
-      openPrint(h, 'Soal ' + (d.title || ''));
+      openPrint(h, 'Soal ' + (d.title || ''), opt.paper);
     } catch (e) { toast('Gagal memuat soal: ' + e.message, 'error'); }
   }
 
@@ -336,6 +347,7 @@ const RPT = (() => {
     ['e', 'f'].forEach(x => { const r = rowD.cloneNode(true); r.querySelector('span').textContent = x.toUpperCase(); const i = r.querySelector('input'); i.id = 'so' + x; i.value = ''; rows.appendChild(r); });
     spg.insertAdjacentHTML('afterbegin', '<div class="flex items-center gap-2 mb-2"><label class="text-[11px] font-bold text-slate-600">Jumlah opsi</label><select id="son" class="px-2 py-1 rounded-lg border text-sm bg-white">' + [3, 4, 5, 6].map(n => `<option ${n === 4 ? 'selected' : ''}>${n}</option>`).join('') + '</select></div>');
     sap.insertAdjacentHTML('afterend', '<div id="sapm" class="hidden flex flex-wrap gap-3 text-sm"></div>');
+    $('san').insertAdjacentHTML('afterend', '<div id="surl" class="hidden flex items-center gap-2 text-[11px]"><label class="font-bold text-slate-600">Baris jawaban saat dicetak</label><input id="surn" type="number" min="1" max="15" placeholder="otomatis" class="w-24 px-2 py-1 border rounded-lg"></div>');
     $('san').insertAdjacentHTML('afterend', '<div id="smj" class="hidden space-y-2"><div class="flex items-center gap-2"><label class="text-[11px] font-bold text-slate-600">Jumlah pasangan</label><select id="smjn" class="px-2 py-1 rounded-lg border text-sm bg-white">' + [3, 4, 5, 6, 7, 8, 9, 10].map(n => `<option ${n === 4 ? 'selected' : ''}>${n}</option>`).join('') + '</select></div><div id="smjr" class="space-y-1"></div><p class="text-[9px] text-slate-500">Isi kolom kiri (pernyataan) dan kanan (pasangan). Pilihan siswa diacak otomatis.</p></div>');
     const mjSet = pairs => { const ls = [...document.querySelectorAll('#smjr .mjl')], rs = [...document.querySelectorAll('#smjr .mjr')], old = pairs || ls.map((x, i) => ({ l: x.value, r: rs[i].value })), n = +$('smjn').value;
       $('smjr').innerHTML = [...Array(n)].map((_, k) => `<div class="flex items-center gap-1.5"><span class="w-5 text-[10px] font-bold text-slate-500">${k + 1}</span><input class="mjl flex-1 px-2 py-1.5 border rounded-lg text-sm" placeholder="Kiri" value="${esc((old[k] || {}).l || '')}"><span>⇄</span><input class="mjr flex-1 px-2 py-1.5 border rounded-lg text-sm" placeholder="Kanan" value="${esc((old[k] || {}).r || '')}"></div>`).join(''); };
@@ -348,13 +360,14 @@ const RPT = (() => {
       $('sapm').innerHTML = [...Array(n)].map((_, k) => `<label class="flex items-center gap-1"><input type="checkbox" value="${k}" ${m.has(k) ? 'checked' : ''}>${L[k]}</label>`).join('');
     };
     $('son').onchange = applyN;
-    const tg = window.tgST; window.tgST = function () { tg(); const t = st.value, o = t === 'PG' || t === 'PM'; spg.classList.toggle('hidden', !o); sap.classList.toggle('hidden', t !== 'PG'); $('sapm').classList.toggle('hidden', t !== 'PM'); $('smj').classList.toggle('hidden', t !== 'MJ'); if (t === 'MJ' && !$('smjr').children.length) mjSet(); if (o) applyN(); };
+    const tg = window.tgST; window.tgST = function () { tg(); const t = st.value, o = t === 'PG' || t === 'PM'; spg.classList.toggle('hidden', !o); sap.classList.toggle('hidden', t !== 'PG'); $('sapm').classList.toggle('hidden', t !== 'PM'); $('surl').classList.toggle('hidden', t !== 'UR'); $('smj').classList.toggle('hidden', t !== 'MJ'); if (t === 'MJ' && !$('smjr').children.length) mjSet(); if (o) applyN(); };
     const es = window.editSe; window.editSe = function (i) {
       es(i); const q = PQ[i];
       if (q.type === 'PG' || q.type === 'PM') {
         $('son').value = Math.min(6, Math.max(3, (q.options || []).length)); FS.forEach((x, k) => { $('so' + x).value = (q.options || [])[k] || ''; }); applyN();
         if (q.type === 'PG') sap.value = q.answer; else $('sapm').querySelectorAll('input').forEach(c => { c.checked = (q.answer || []).includes(+c.value); });
       }
+      if (q.type === 'UR') $('surn').value = q.lines || '';
       if (q.type === 'MJ') { $('smjn').value = Math.min(10, Math.max(3, (q.pairs || []).length)); mjSet(q.pairs || []); }
       tgST();
     };
@@ -364,6 +377,7 @@ const RPT = (() => {
       if (t === 'PG') { q.options = ops; q.answer = Math.min(parseInt(sap.value) || 0, ops.length - 1); delete q.letters; }
       else if (t === 'PM') { q.options = ops; q.answer = [...$('sapm').querySelectorAll('input:checked')].map(c => +c.value).filter(k => k < ops.length); delete q.letters; if (!q.answer.length) toast('PG Majemuk: pilih minimal 1 jawaban benar!', 'warn'); }
       else if (t === 'MJ') { q.pairs = [...document.querySelectorAll('#smjr .mjl')].map((x, i) => ({ l: x.value.trim(), r: document.querySelectorAll('#smjr .mjr')[i].value.trim() })).filter(p => p.l && p.r); q.options = []; q.answer = ''; delete q.letters; if (q.pairs.length < 3) toast('Menjodohkan: minimal 3 pasangan!', 'warn'); }
+      if (t === 'UR') { const n = parseInt($('surn').value); if (n > 0) q.lines = Math.min(15, n); else delete q.lines; }
       renderS3();
     };
     /* sisi siswa */
@@ -425,13 +439,20 @@ const RPT = (() => {
     if (pos === 'sisi') return `<div style="display:flex;gap:12px;align-items:center"><div style="flex:1">${nl(a)}</div><div style="flex:0 0 38%">${im()}</div><div style="flex:1">${nl(b)}</div></div>`;
     return `<div style="margin:8px 0">${im()}</div>${nl(full)}`;
   }
+  function showShare(code, link) {
+    const bx = $('lnk-box'); if (!bx) return; let b = $('share-msg'); if (!b) { b = document.createElement('div'); b.id = 'share-msg'; b.className = 'mt-3 space-y-2'; bx.appendChild(b); }
+    const g = i => (($(i) || {}).value || '').trim(), title = g('i-title'), subj = g('i-subj'), tgt = g('i-target'), desc = g('rp-desc'); let br = null; try { br = ACC.brand(); } catch (e) { }
+    const auto = `📝 Kuis ${title}${subj ? ' — ' + subj : ''}${tgt ? ' (' + tgt + ')' : ''}${br && br.title ? ' • ' + br.title : ''}. Kerjakan online dengan kode ${code}.`;
+    b.innerHTML = `<label class="text-[11px] font-bold text-slate-600">Pesan siap bagikan (bisa diedit):</label><textarea id="share-ta" rows="5" class="w-full px-3 py-2 border border-emerald-300 rounded-lg text-xs">${esc((desc || auto) + '\n\n🔗 ' + link + '\nKode: ' + code)}</textarea><div class="flex gap-2 flex-wrap"><button type="button" id="share-cp" class="px-3 py-2 bg-emerald-600 text-white font-bold rounded-lg text-[11px]">📋 Salin Pesan</button><a id="share-wa" target="_blank" rel="noopener" class="px-3 py-2 bg-[#25D366] text-white font-bold rounded-lg text-[11px]">Bagikan ke WhatsApp</a></div>`;
+    const wa = () => { $('share-wa').href = 'https://wa.me/?text=' + encodeURIComponent($('share-ta').value); }; wa(); $('share-ta').oninput = wa; $('share-cp').onclick = () => copyT($('share-ta').value);
+  }
   function showProfile(p) {
     const b = $('rc-prof'); if (!b) return;
     b.innerHTML = p ? `<div class="font-bold text-emerald-900 mb-1">Data dari Profil Akun (otomatis dipakai di laporan & cetak soal)</div><div>Sekolah: <b>${esc(p.school) || '-'}</b></div><div>Guru: <b>${esc(p.teacher) || '-'}</b> • NIP: <b>${esc(p.nip) || '-'}</b></div><div>${p.role ? (p.role === 'guru_kelas' ? 'Guru Kelas' : 'Mapel: <b>' + (p.mapel || []).map(esc).join(', ') + '</b>') + ' • Kelas: <b>' + (p.kelas || []).map(esc).join(', ') + '</b>' : '<span class="text-amber-700">Mapel/kelas belum diisi — hubungi admin</span>'}</div><div class="text-[10px] text-slate-500">Akun dibatasi ${p.maxMapel || 1} mapel & ${p.maxKelas || 1} kelas. Daftar siswa hanya boleh untuk kelas di profil.</div><div class="mt-1 text-[10px] text-slate-500">🔒 Data profil terkunci. Perubahan dan penambahan mapel/kelas memerlukan izin admin.</div><button type="button" onclick="ACC.requestProfileChange()" class="mt-2 px-3 py-1 bg-white border rounded-lg font-bold text-[11px]">Minta Tambah Mapel/Kelas atau Ubah Profil</button>` : 'Memuat profil...';
   }
   function pubOpts() {
     const att = $('rp-unl') && $('rp-unl').checked ? 0 : Math.max(1, parseInt(($('rp-att') || {}).value) || 1);
-    return { lockMode: !!($('rp-lock') || {}).checked, maxViol: Math.max(0, parseInt(($('rp-viol') || {}).value) || 0), maxAttempts: roster().length ? att : 0 };
+    return { linkDesc: (($('rp-desc') || {}).value || '').trim(), lockMode: !!($('rp-lock') || {}).checked, maxViol: Math.max(0, parseInt(($('rp-viol') || {}).value) || 0), maxAttempts: roster().length ? att : 0 };
   }
   const aid = w => (w.name + '~' + w.class).toLowerCase().replace(/[^a-z0-9~]+/g, '_');
   async function useAttempt() {
@@ -485,6 +506,7 @@ const RPT = (() => {
       <label class="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" id="rp-lock" checked> Kunci layar siswa selama ujian (layar penuh, tombol kembali & salin-tempel dinonaktifkan)</label>
       <div class="flex items-center gap-2 text-sm"><span>Kumpulkan otomatis setelah</span><input id="rp-viol" type="number" min="0" value="3" class="w-16 px-2 py-1 border rounded-lg text-center"><span>pelanggaran (0 = hanya dicatat)</span></div>
       <div class="flex flex-wrap items-center gap-2 text-sm"><span>Kesempatan mengerjakan per siswa:</span><input id="rp-att" type="number" min="1" value="1" class="w-16 px-2 py-1 border rounded-lg text-center"><label class="flex items-center gap-1"><input type="checkbox" id="rp-unl"> tanpa batas</label></div>
+      <div><label class="block text-[11px] font-bold text-slate-600 mb-1">Deskripsi link (tampil saat link dibagikan di WhatsApp, dll.)</label><textarea id="rp-desc" rows="2" placeholder="Kosongkan untuk deskripsi otomatis" class="w-full px-3 py-2 rounded-lg border text-sm"></textarea></div>
       <p class="text-[10px] text-slate-500">Batas kesempatan hanya berlaku bila Data Siswa (daftar nama) sudah dimuat. Browser tidak bisa mematikan tombol daya atau mencegah semua gestur perangkat; untuk penguncian penuh, gunakan juga "Pin Layar" (Android) atau "Akses Terpandu" (iPhone/iPad).</p></div>`);
   }
   /* kelola kesempatan per kuis */
@@ -499,6 +521,6 @@ const RPT = (() => {
       }; draw();
     } catch (e) { toast('Gagal: ' + e.message, 'error'); }
   }
-  return { qHtml, showProfile, pubOpts, setupExam, useAttempt, renderCharts, setupUI, setupUR, setupTypes, decorateList, joinRoster, roster };
+  return { showShare, qHtml, showProfile, pubOpts, setupExam, useAttempt, renderCharts, setupUI, setupUR, setupTypes, decorateList, joinRoster, roster };
 })();
 document.addEventListener('DOMContentLoaded', () => { RPT.setupUI(); RPT.setupUR(); RPT.setupTypes(); RPT.setupExam(); });
