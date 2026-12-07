@@ -303,7 +303,7 @@ const RPT = (() => {
     const tb = document.createElement('button'); tb.className = 'gt px-4 py-3 text-xs font-bold border-b-[3px] border-transparent text-slate-500 whitespace-nowrap transition'; tb.dataset.tab = 'ur'; tb.textContent = '✍️ Penilaian Uraian'; tabs.appendChild(tb);
     const pn = document.createElement('div'); pn.id = 'tab-ur'; pn.className = 'gtc hidden space-y-4';
     pn.innerHTML = `<div class="flex flex-wrap items-end gap-2"><div class="flex-1 min-w-[200px]"><label class="text-xs font-bold text-slate-600 mb-1 block">Pilih Kuis:</label><select id="ur-sel" class="w-full px-3 py-2.5 rounded-xl border text-sm bg-white"></select></div><button id="ur-load" class="${bt}bg-brand-700 text-white">📂 Muat Jawaban</button></div>` +
-      `<div id="ur-tools" class="hidden flex flex-wrap gap-2 items-center"><button id="ur-prompt" class="${bt}bg-purple-600 text-white">🤖 Salin Prompt AI</button><button id="ur-tpl" class="${bt}bg-slate-100 border">⬇️ Template CSV Skor</button><label class="${bt}bg-blue-100 text-blue-800 cursor-pointer">⬆️ Upload CSV Skor<input type="file" id="ur-up" accept=".csv,.txt" class="hidden"></label><button id="ur-save" class="${bt}bg-emerald-600 text-white">💾 Simpan Semua Nilai</button><p class="text-[10px] text-slate-500 w-full">Alur: Salin prompt → tempel ke AI beserta hasilnya disimpan sebagai .csv → Upload CSV → periksa/koreksi manual → Simpan Semua.</p></div><div id="ur-box" class="overflow-x-auto"></div>`;
+      `<div id="ur-tools" class="hidden flex flex-wrap gap-2 items-center"><button id="ur-prompt" class="${bt}bg-purple-600 text-white">🤖 Salin Prompt AI</button><button id="ur-tpl" class="${bt}bg-slate-100 border">⬇️ Template CSV Skor</button><label class="${bt}bg-blue-100 text-blue-800 cursor-pointer">⬆️ Upload CSV Skor<input type="file" id="ur-up" accept=".csv,.txt" class="hidden"></label><button id="ur-save" class="${bt}bg-emerald-600 text-white">💾 Simpan Semua Nilai</button><div class="w-full space-y-1"><label class="block text-[11px] font-bold text-slate-600">Atau tempel (paste) hasil CSV dari AI di sini:</label><textarea id="ur-paste" rows="5" placeholder="nama\\kelas\\no_soal\\skor\\catatan&#10;Ahmad Fauzi\\6A\\11\\8\\Konsep tepat" class="w-full px-3 py-2 border rounded-lg text-xs font-mono"></textarea><div class="flex items-center gap-2"><button id="ur-apply" class="${bt}bg-blue-600 text-white">📥 Terapkan Teks CSV</button><button id="ur-clr" class="${bt}bg-slate-100">Bersihkan</button></div><div id="ur-rep" class="text-[11px]"></div></div><p class="text-[10px] text-slate-500 w-full">Alur: Salin prompt → tempel ke AI → salin jawaban AI lalu tempel di kotak di atas (atau simpan sebagai .csv dan upload) → periksa/koreksi manual → Simpan Semua.</p></div><div id="ur-box" class="overflow-x-auto"></div>`;
     host.appendChild(pn);
     tb.onclick = () => { document.querySelectorAll('.gt').forEach(x => { x.classList.remove('border-brand-600', 'text-brand-800', 'bg-white'); x.classList.add('border-transparent', 'text-slate-500'); }); tb.classList.add('border-brand-600', 'text-brand-800', 'bg-white'); document.querySelectorAll('.gtc').forEach(x => x.classList.add('hidden')); pn.classList.remove('hidden'); $('ur-sel').innerHTML = $('sa').innerHTML; };
     $('ur-load').onclick = async () => {
@@ -321,12 +321,27 @@ const RPT = (() => {
       copyT(t);
     };
     $('ur-tpl').onclick = () => { const { idx } = urInfo(U.quiz, []); let t = 'nama\\kelas\\no_soal\\skor\\catatan\n'; U.rows.forEach(x => idx.forEach(i => { t += `${x.r.name}\\${x.r.class}\\${i + 1}\\\\\n`; })); dl(t, 'skor_uraian.csv'); };
-    $('ur-up').onchange = e => { const f = e.target.files[0]; if (!f) return; const rd = new FileReader(); rd.onload = ev => { let n = 0;
-      ev.target.result.replace(/^\uFEFF/, '').split(/\r?\n/).filter(x => x.trim()).forEach(ln => { const c = ln.split('\\').map(x => x.trim()); if (c.length < 4 || /^nama$/i.test(c[0])) return;
-        const sk = parseFloat(String(c[3]).replace(',', '.')); if (isNaN(sk)) return;
-        const ri = U.rows.findIndex(x => (x.r.name || '').toLowerCase() === c[0].toLowerCase() && (x.r.class || '').toLowerCase() === c[1].toLowerCase()), el = cell(ri, parseInt(c[2]) - 1);
-        if (el) { el.value = Math.max(0, Math.min(U.quiz.urMax || UMAX, sk)); n++; } });
-      toast(`${n} skor dimasukkan. Periksa lalu klik Simpan Semua.`, n ? 'success' : 'warn'); }; rd.readAsText(f); e.target.value = ''; };
+    const nz = x => String(x || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    function applyCsv(text) {
+      const mx = U.quiz.urMax || UMAX, rows = U.rows; let n = 0; const miss = [], seen = new Set();
+      String(text || '').replace(/^\uFEFF/, '').replace(/```[a-z]*/gi, '').split(/\r?\n/).map(l => l.trim()).filter(Boolean).forEach(ln => {
+        ln = ln.replace(/^\|/, '').replace(/\|$/, '');                         // tabel markdown
+        let c = ln.includes('\\') ? ln.split('\\') : ln.split(/\t|;|\||,/);       // AI kadang memakai pemisah lain
+        c = c.map(x => x.trim().replace(/^["']|["']$/g, '').trim());
+        if (c.length < 4 || /^nama$/i.test(c[0]) || /^-+$/.test(c[0])) return;
+        const sk = parseFloat(String(c[3]).replace(',', '.')), no = parseInt(String(c[2]).replace(/\D/g, '')); if (isNaN(sk) || isNaN(no)) return;
+        let ri = rows.findIndex(x => nz(x.r.name) === nz(c[0]) && nz(x.r.class) === nz(c[1]));
+        if (ri < 0) { const same = rows.map((x, i) => nz(x.r.name) === nz(c[0]) ? i : -1).filter(i => i >= 0); if (same.length === 1) ri = same[0]; }   // nama unik walau kelas beda tulis
+        const el = ri >= 0 ? cell(ri, no - 1) : null;
+        if (el) { el.value = Math.max(0, Math.min(mx, sk)); n++; seen.add(ri); } else miss.push(c[0] + ' (no. ' + no + ')');
+      });
+      $('ur-rep').innerHTML = `<span class="font-bold ${n ? 'text-emerald-700' : 'text-rose-600'}">${n} skor dimasukkan untuk ${seen.size} siswa.</span>` + (miss.length ? ` <span class="text-amber-700">${miss.length} baris tidak cocok (nama/kelas/nomor soal): ${esc(miss.slice(0, 5).join(', '))}${miss.length > 5 ? ', …' : ''}</span>` : '') + (n ? ' Periksa lalu klik <b>Simpan Semua Nilai</b>.' : '');
+      toast(`${n} skor dimasukkan. Periksa lalu klik Simpan Semua.`, n ? 'success' : 'warn');
+    }
+    $('ur-apply').onclick = () => { if (!$('ur-paste').value.trim()) { toast('Tempel hasil CSV dari AI dulu.', 'warn'); return; } applyCsv($('ur-paste').value); };
+    $('ur-clr').onclick = () => { $('ur-paste').value = ''; $('ur-rep').innerHTML = ''; };
+    $('ur-up').onchange = e => { const f = e.target.files[0]; if (!f) return; const rd = new FileReader(); rd.onload = ev => applyCsv(ev.target.result); rd.readAsText(f); e.target.value = ''; };
+    window.RPT_applyCsv = applyCsv;
     $('ur-save').onclick = async () => {
       const { idx, mx } = urInfo(U.quiz, []);
       try { const b = db.batch(); let n = 0;
